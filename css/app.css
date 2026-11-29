@@ -891,6 +891,23 @@ body[data-view="calculator"] #toast { display: none; }
 #geniusCompareControls .row-button { color: var(--tint); }
 #geniusCompareControls .row-button:disabled { color: var(--label-3); cursor: progress; }
 
+/* ------------------------------------------------------------------ Genius · views, engine, learning */
+
+.genius-views { grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 4px 0 8px; }
+.tab-count { display: inline-block; min-width: 18px; margin-left: 6px; padding: 0 5px; border-radius: 9px; font-size: 11px; line-height: 18px; text-align: center; background: var(--orange); color: #FFFFFF; }
+.range-row .row-label { padding-left: 14px; color: var(--label-2); font-size: 14px; }
+.range-row .row-detail { font-variant-numeric: tabular-nums; }
+#geniusEngine button:disabled { opacity: 0.35; cursor: not-allowed; }
+.follow-up-row .row-label { display: flex; flex-direction: column; gap: 2px; }
+.follow-up-row .row-label span { font-size: 13px; color: var(--label-2); font-variant-numeric: tabular-nums; }
+.engine-table { width: 100%; border-collapse: collapse; font-size: 15px; font-variant-numeric: tabular-nums; }
+.engine-table th, .engine-table td { padding: 10px 8px; text-align: right; white-space: nowrap; }
+.engine-table th:first-child, .engine-table td:first-child { text-align: left; padding-left: var(--row-pad); }
+.engine-table thead th { font-size: 12px; font-weight: 500; color: var(--label-2); }
+.engine-table tbody th { font-weight: 500; }
+.engine-table tbody tr { box-shadow: inset 0 0.5px 0 var(--separator); }
+@media (max-width: 400px) { .engine-table th, .engine-table td { padding: 10px 4px; font-size: 13px; } }
+
 /* ------------------------------------------------------------------ Showcase */
 
 .showcase-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 4px 0 8px; }

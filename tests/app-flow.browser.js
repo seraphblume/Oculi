@@ -9,6 +9,14 @@ const { chromium } = require("playwright");
 // Measure only after a resize has laid out: two animation frames once the fonts are in.
 const settle = page => page.evaluate(() => document.fonts.ready.then(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))));
 
+// One Clinical Study record in the old format, as an earlier version saved it.
+const AR = { sphere: -2.25, cylinder: -0.75, axis: 180, readings: [{ sphere: -2.25, cylinder: -0.75, axis: 180 }, { sphere: -2.25, cylinder: -0.75, axis: 178 }] };
+const LEGACY = [{ schema: "dioptra-case-5", caseId: "C1-001", cohort: "beryl-v1.1", savedAt: "2026-11-20T10:00:00.000Z",
+  input: { caseId: "C1-001", age: 34, symptoms: { blurredVision: true }, od: AR, os: AR }, observations: { instrument: { vertexMm: 12 }, near: {} },
+  actual: { od: { sphere: -2.5, cylinder: -0.75, axis: 180 }, os: { sphere: -2.25, cylinder: -0.5, axis: 175 }, add: null, checks: { va: { od: "20/20", os: "20/25", ou: "20/20" } } },
+  assessment: { score: 4 }, followUp: null }];
+
+
 const root = path.resolve(__dirname, "..");
 const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".webmanifest": "application/manifest+json" };
 const server = http.createServer(async (req, res) => {
@@ -69,285 +77,42 @@ const server = http.createServer(async (req, res) => {
     assert.deepEqual(await bodyColours(), ["rgb(244, 242, 248)", "rgb(21, 19, 88)"]);
     await page.locator(".about-done").click();
     assert.equal(await page.locator("#aboutDialog").evaluate(d => d.open), false);
-    assert.match(await page.locator("#engineLine").innerText(), /^Beryl 1\.1 · compared with Heliodor 1\.0$/);
-    assert.equal(await page.locator("#previousRxFields").isVisible(), false);
 
-    // A real old-format record must retain both engine identities and its original bytes.
-    const historical = await page.evaluate(() => {
-      const input = { age: 25, previousRxKnown: "", od: { sphere: -2.5, cylinder: -1.25, axis: 178 }, os: { sphere: -2.75, cylinder: -1, axis: 168 } };
-      const run = { primary: { prediction: DioptraAlgorithm.predictCase(input) }, shadow: { prediction: DioptraEngineV03.predictCase(input) } };
-      const actual = { od: { ...input.od }, os: { ...input.os }, add: null, note: "Synthetic historical case" };
-      const record = { caseId: "RX-0001", savedAt: "2026-10-01T12:00:00Z", input, actual, prediction: run.primary.prediction,
-        comparison: { od: DioptraAlgorithm.compareEye(run.primary.prediction.od, actual.od), os: DioptraAlgorithm.compareEye(run.primary.prediction.os, actual.os) },
-        shadow: { shadowOnly: true, prediction: run.shadow.prediction, observations: { near: { workingDistanceCm: 40, nearPointCm: 50 } } } };
-      DioptraStorage.saveCase(record);
-      return JSON.stringify(record);
-    });
+    // Genius comes first; Clinical Study is gone.
+    assert.deepEqual(await page.locator(".view-tabs [role=tab]").allTextContents(), ["Genius", "Showcase", "Tools"]);
+    assert.equal(await page.locator("#geniusExamView").isVisible(), true);
+    assert.deepEqual(await page.locator(".genius-views [role=tab]").allTextContents(), ["Exam", "Follow-ups", "Learning"]);
+
+    // Clinical Study cases move into Goshenite once, as blind exams; the old store stays as a backup.
+    await page.evaluate(legacy => {
+      localStorage.setItem("project-dioptra-cases-v1", JSON.stringify(legacy));
+      localStorage.removeItem("oculi-cases-migrated");
+      localStorage.removeItem("oculi-cases-v1");
+    }, LEGACY);
     await page.reload();
-    assert.match(await page.locator("#statsScope").innerText(), /0 cases · 1 earlier cases/);
-    assert.equal(await page.locator("#stats .stat strong").first().innerText(), "0");
-    assert.equal(await page.locator("#engineCompare tr").count(), 0, "historical data do not contaminate prospective RC stats");
-    const oldExport = await page.evaluate(() => DioptraStorage.toShadowCSV(DioptraStorage.listCases()));
-    const oldRows = oldExport.split("\n").map(r => r.split(","));
-    assert.equal(oldRows[1][oldRows[0].indexOf("near_wd_mm")], "400");
+    await page.locator("#toast").filter({ hasText: /Moved 1 Clinical Study case into Goshenite\./ }).waitFor();
+    await page.locator("#geniusLearnTab").click();
+    assert.equal(await page.locator("#geniusLearnView").isVisible(), true);
+    assert.equal(await page.locator("#geniusExamView").isVisible(), false);
+    assert.equal(await page.locator("#learnCases").innerText(), "1");
+    assert.equal(await page.locator("#learnStatus").innerText(), "Learning · 1 of 20 cases");
+    const standings = () => page.locator("#learnEngines tbody tr").evaluateAll(rows => rows.map(r => [...r.cells].map(c => c.textContent)));
+    const first = await standings();
+    assert.deepEqual(first.map(r => [r[0], r[1]]), [["Beryl 1.1", "1"], ["Heliodor 1.0", "1"], ["Goshenite 1.0", "0"]], "blind exams score both engines");
+    await page.reload();
+    await page.locator("#geniusLearnTab").click();
+    assert.equal(await page.locator("#learnCases").innerText(), "1", "migration runs once");
+    assert.ok(await page.evaluate(() => localStorage.getItem("project-dioptra-cases-v1")), "the old store is kept");
+    // Delete All Cases asks first.
+    await page.locator("#learnDelete").click();
+    await page.getByRole("button", { name: "Cancel", exact: true }).click();
+    assert.equal(await page.locator("#learnCases").innerText(), "1");
+    await page.locator("#learnDelete").click();
+    await page.getByRole("button", { name: "Delete All Cases", exact: true }).click();
+    await page.waitForFunction(() => document.getElementById("learnCases").textContent === "0");
+    assert.deepEqual((await standings()).map(r => r[1]), ["0", "0", "0"]);
+    await page.locator("#geniusExamTab").click();
 
-    // A dropdown-only edit must trigger the discard guard.
-    await page.locator("#odSelSph").selectOption("2.50");
-    await page.getByRole("button", { name: "New Case", exact: true }).click();
-    await page.locator("#dialog").waitFor({ state: "visible" });
-    await page.getByRole("button", { name: "Keep Editing" }).click();
-    assert.equal(await page.locator("#odSelSph").inputValue(), "2.50");
-
-    await page.locator("#age").fill("52");
-    for (const [id, value] of Object.entries({ odSelSph: "2.50", odSelCyl: "1.25", odSelAx: "178", osSelSph: "2.75", osSelCyl: "1.00", osSelAx: "168" })) {
-      await page.locator(`#${id}`).selectOption(value);
-    }
-    for (const id of ["vaOd", "phOd", "vaOs", "phOs"]) {
-      assert.equal(await page.locator(`#${id} option[value="20/100"]`).innerText(), "0.20 = 20/100");
-    }
-    await page.locator("#vaOd").selectOption("20/100");
-    await page.locator("#primaryAction").click();
-    assert.match(await page.locator("#toast").innerText(), /unaided or with correction/, "VA needs its correction condition");
-    await page.getByRole("radio", { name: "Unaided", exact: true }).click();
-    // Glare is context; new flashes or floaters are a warning sign with a visible note.
-    await page.locator("label:has([data-symptom=glareHalos])").click();
-    assert.equal(await page.locator("#warningNote").isVisible(), false);
-    await page.locator("label:has([data-symptom=flashesFloaters])").click();
-    assert.equal(await page.locator("#warningNote").isVisible(), true);
-    await page.locator("#nearWd").fill("330");
-    await page.locator("#nearPoint").fill("500");
-    await page.getByRole("radio", { name: "Yes", exact: true }).click();
-    assert.equal(await page.locator("#previousRxFields").isVisible(), true);
-    await page.locator("#primaryAction").click();
-    assert.equal(await page.locator("body").getAttribute("data-stage"), "measure");
-    assert.match(await page.locator("#toast").innerText(), /previous prescription/);
-    for (const eye of ["od", "os"]) {
-      await page.locator(`#${eye}PrevSph`).selectOption("1.00");
-    }
-    await page.getByRole("button", { name: "Toggle OD previous sphere sign" }).click();
-    await page.locator("#previousAdd").selectOption("1.25");
-    await page.locator("#previousWornMonths").fill("24.5");
-    await page.locator("#primaryAction").click();
-    assert.equal(await page.locator("body").getAttribute("data-stage"), "measure");
-    assert.match(await page.locator("#toast").innerText(), /whole months/);
-    await page.locator("#previousWornMonths").fill("36");
-    await page.getByRole("radio", { name: "No", exact: true }).click();
-    assert.equal(await page.locator("#previousRxFields").isVisible(), false);
-    await page.getByRole("radio", { name: "Yes", exact: true }).click();
-    assert.equal(await page.locator("#odPrevSph").inputValue(), "1.00");
-
-    // mm validation catches a cm-sized entry, and 330 mm reaches the engine as 33 cm.
-    await page.locator("#nearWd").fill("33");
-    await page.locator("#primaryAction").click();
-    assert.equal(await page.locator("body").getAttribute("data-stage"), "measure");
-    assert.match(await page.locator("#toast").innerText(), /250–1000 mm/);
-    await page.locator("#nearWd").fill("150");
-    await page.locator("#primaryAction").click();
-    assert.match(await page.locator("#toast").innerText(), /250–1000 mm/, "a 15 cm working distance is rejected, not capped");
-    await page.locator("#nearWd").fill("330");
-    await page.setViewportSize({ width: 390, height: 844 });
-    await settle(page);
-    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, "mobile has no horizontal overflow");
-    if (process.env.DIOPTRA_SCREENSHOT_DIR) {
-      await fs.mkdir(process.env.DIOPTRA_SCREENSHOT_DIR, { recursive: true });
-      await page.waitForFunction(() => !document.querySelector("#toast").classList.contains("show"));
-      await page.evaluate(() => scrollTo(0, 0));
-      await page.screenshot({ path: path.join(process.env.DIOPTRA_SCREENSHOT_DIR, "dioptra-candidate-mobile.png"), fullPage: true });
-    }
-    await page.locator("#primaryAction").click();
-    assert.match(await page.locator("#lockedDetail").innerText(), /Beryl 1\.1/);
-    assert.equal(await page.locator("#agreementScore").count(), 0, "no post-exam score before final Rx");
-    for (const eye of ["od", "os"]) {
-      await page.locator(`#${eye}FinSph`).selectOption("2.75");
-      await page.locator(`#${eye}FinCyl`).selectOption("1.25");
-      await page.locator(`#${eye}FinAx`).selectOption("178");
-    }
-    // Checks, per-eye ADD and an endpoint that differs from the prescribed Rx.
-    await page.locator("#finalAdd").selectOption("1.75");
-    await page.locator("label.switch").click();
-    assert.equal(await page.locator("#finalAddOsRow").isVisible(), true);
-    assert.equal(await page.locator("#finalAddLabel").innerText(), "ADD · OD");
-    await page.locator("#finalAddOs").selectOption("2.00");
-    await page.locator("#finalVaOd").selectOption("20/20");
-    await page.locator("#finalVaOs").selectOption("20/25");
-    await page.locator("#finalVaOu").selectOption("20/20");
-    await page.getByRole("radio", { name: "Holds line", exact: true }).click();
-    await page.getByRole("radio", { name: "Different", exact: true }).click();
-    assert.equal(await page.locator("#endpointFields").isVisible(), true);
-    await page.locator("#primaryAction").click();
-    assert.equal(await page.locator("body").getAttribute("data-stage"), "refract");
-    assert.match(await page.locator("#toast").innerText(), /refraction endpoint for the right eye/);
-    for (const eye of ["od", "os"]) {
-      await page.locator(`#${eye}EndSph`).selectOption("2.50");
-      await page.locator(`#${eye}EndCyl`).selectOption("1.25");
-      await page.locator(`#${eye}EndAx`).selectOption("178");
-    }
-    await page.locator("#primaryAction").click();
-    assert.match(await page.locator("#toast").innerText(), /why the prescribed Rx differs/);
-    await page.locator("label:has([data-reason=adaptation_large_change])").click();
-    await page.locator("#primaryAction").click();
-    assert.equal(await page.locator("body").getAttribute("data-stage"), "compare");
-    assert.match(await page.locator("#comparisonContent").innerText(), /Right eye · Beryl 1\.1/i);
-    assert.match(await page.locator("#comparisonContent").innerText(), /Holds the line · possible extra minus/);
-    assert.match(await page.locator("#comparisonContent").innerText(), /OD prescribed − endpoint SE\s+−0\.25 D/);
-    assert.match(await page.locator("#comparisonContent").innerText(), /New flashes or floaters were reported/);
-    assert.match(await page.locator("#agreementScore").innerText(), /% · \d\/6 checks/);
-    assert.match(await page.locator("#comparisonContent").innerText(), /36 months/);
-    assert.match(await page.locator("#comparisonContent").innerText(), /not clinical confidence/i);
-    for (const width of [320, 390, 1280]) {
-      await page.setViewportSize({ width, height: 900 });
-      await settle(page);
-      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `RC agreement overflows at ${width}`);
-      if (process.env.DIOPTRA_SCREENSHOT_DIR && width !== 320) {
-        await page.locator("#compareSection").evaluate(el => el.scrollIntoView({ behavior: "instant", block: "start" }));
-        const scoreBox = await page.locator("#agreementScore").boundingBox();
-        const navBox = await page.locator("#navbar").boundingBox();
-        assert.ok(scoreBox.y >= navBox.y + navBox.height, "agreement must not hide under the fixed header");
-        await page.screenshot({ path: path.join(process.env.DIOPTRA_SCREENSHOT_DIR, `rc-agreement-${width}.png`) });
-      }
-    }
-    // Goshenite outcome 1: the rating is required before the case is saved.
-    await page.locator("#primaryAction").click();
-    assert.match(await page.locator("#toast").innerText(), /Rate the proposal before saving/);
-    assert.equal(await page.evaluate(() => DioptraStorage.listCases().length), 1);
-    await page.locator("#optometristScore [data-value='4']").click();
-    await page.locator("#primaryAction").click();
-    const saved = await page.evaluate(() => DioptraStorage.listCases());
-    assert.equal(saved.length, 2);
-    assert.deepEqual({ ...saved[1].assessment, ratedAt: "" },
-      { scaleVersion: "optometrist-acceptability-1", score: 4, disposition: "acceptable_with_minor_change", engine: "beryl-v1.1", ratedAt: "" });
-    assert.equal(saved[1].followUp, null);
-    assert.equal(await page.locator("#optometristScore").getAttribute("data-value"), "", "rating clears for the next case");
-
-    // Goshenite outcome 2: tolerance at follow-up, recorded on the saved case.
-    assert.match(await page.locator("#gosheniteCount").innerText(), /0 of 2 complete/);
-    await page.locator(`.follow-up-row[data-saved="${saved[1].savedAt}"]`).click();
-    assert.equal(await page.locator("#followUpDialog").evaluate(d => d.open), true);
-    await page.locator("#fuSave").click();
-    assert.match(await page.locator("#fuError").innerText(), /how the glasses are going/);
-    await page.locator("#fuStatus [data-value='intolerant']").click();
-    await page.locator("#fuSave").click();
-    assert.match(await page.locator("#fuError").innerText(), /what was done/);
-    await page.locator("#fuAction [data-value='remake']").click();
-    await page.locator("#fuMethod [data-value='telephone']").click();
-    await page.locator("#fuNote").fill("Headache with the new cylinder");
-    await page.locator("#fuSave").click();
-    assert.equal(await page.locator("#followUpDialog").evaluate(d => d.open), false);
-    const followed = await page.evaluate(() => DioptraStorage.listCases()[1].followUp);
-    assert.equal(followed.status, "intolerant");
-    assert.equal(followed.action, "remake");
-    assert.equal(followed.collectionMethod, "telephone");
-    assert.equal(followed.followUpDays, 0);
-    assert.match(await page.locator("#gosheniteCount").innerText(), /1 of 2 complete/);
-    const outcomeCsv = await page.evaluate(() => DioptraStorage.toCSV(DioptraStorage.listCases()));
-    const parseRow = line => [...line.matchAll(/("(?:[^"]|"")*"|[^,]*)(,|$)/g)].map(m => m[1].replace(/^"|"$/g, "").replaceAll('""', '"')).slice(0, -1);
-    const [oh, , orow] = outcomeCsv.split("\n").map(parseRow);
-    assert.equal(orow[oh.indexOf("optometrist_score")], "4");
-    assert.equal(orow[oh.indexOf("tolerance_status")], "intolerant");
-    assert.equal(orow[oh.indexOf("tolerance_note")], "Headache with the new cylinder");
-    // Follow-ups never touch the prediction or the rest of the record.
-    const after = await page.evaluate(() => DioptraStorage.listCases()[1]);
-    assert.deepEqual({ ...after, followUp: null }, saved[1]);
-    assert.equal(JSON.stringify(saved[0]), historical, "historical record is untouched");
-    const c = saved[1];
-    assert.equal(c.schema, "dioptra-case-5");
-    assert.equal(c.entryRevision, "beryl-v11-1");
-    assert.equal(c.cohort, "beryl-v1.1-1");
-    assert.equal(c.prediction.engine, "beryl-v1.1");
-    assert.equal(c.prediction.name, "Beryl");
-    assert.equal(c.input.vaCondition, "unaided");
-    assert.equal(c.input.symptoms.glareHalos, true);
-    assert.equal(c.input.symptoms.flashesFloaters, true);
-    assert.equal(c.input.symptoms.flashes, undefined, "the ambiguous Flashes key is retired");
-    assert.equal(c.actual.add, 1.75);
-    assert.equal(c.actual.addOs, 2);
-    assert.deepEqual(c.actual.checks, { va: { od: "20/20", os: "20/25", ou: "20/20" }, plusTest: "held" });
-    assert.deepEqual(c.actual.endpoint.reasons, ["adaptation_large_change"]);
-    assert.equal(c.actual.endpoint.od.sphere, -2.5);
-    assert.equal(c.prediction.od.axis, 178);
-    assert.equal(c.prediction.tentativeAdd, 1.75);
-    assert.equal(c.shadow.prediction.version, "1.0.0");
-    assert.equal(c.shadow.prediction.engine, "heliodor-v1.0");
-    assert.equal(c.observations.near.workingDistanceCm, 33);
-    assert.equal(c.observations.near.nearPointCm, 50);
-    assert.equal(c.observations.instrument.vertexMm, 12, "refraction always records the fixed 12 mm vertex");
-    assert.equal(c.input.previousRx.od.sphere, 1);
-    assert.equal(c.input.previousRx.os.sphere, -1);
-    assert.equal(c.input.previousRx.od.cylinder, 0);
-    assert.equal(c.input.previousRx.add, 1.25);
-    assert.equal(c.input.previousRx.wornMonths, 36);
-    assert.equal(c.agreement.version, "rx-agreement-1");
-    assert.equal(c.agreement.total, 6);
-    assert.equal(await page.locator("#engineCompare tr").count(), 9);
-    assert.doesNotMatch(await page.locator("#engineCompare").innerText(), /v0\.2/);
-    assert.equal(c.input.od.va, "20/100");
-    assert.equal(await page.locator("#previousRxFields").isVisible(), false);
-    assert.equal(await page.locator("#nearWd").inputValue(), "");
-    assert.equal(await page.locator("#previousWornMonths").inputValue(), "");
-    assert.equal(await page.locator("#stats .stat strong").first().innerText(), "1");
-    const csv = await page.evaluate(() => DioptraStorage.toShadowCSV(DioptraStorage.listCases()));
-    const rows = csv.split("\n").map(r => r.split(","));
-    const recordRow = rows.find(r => r[0] === c.caseId && r[4] === "beryl-v1.1" && r[5] === "od");
-    for (const [field, value] of Object.entries({ near_wd_mm: "330", near_point_mm: "500", previous_sph: "1", previous_cyl: "0", previous_axis: "0", previous_add: "1.25", previous_rx_worn_months: "36", agreement_percent: String(c.agreement.percent), agreement_total: "6", cohort: "beryl-v1.1-1", record_schema: "dioptra-case-5",
-      va_condition: "unaided", final_va: "20/20", final_va_ou: "20/20", plus_test: "held", final_add_os: "2", endpoint_differs: "true", endpoint_sph: "-2.5", endpoint_reasons: "adaptation_large_change", symptom_flashes_floaters: "true" })) {
-      assert.equal(recordRow[rows[0].indexOf(field)], value, field);
-    }
-
-    // Stub OCR only; exercise the production parser and all import-to-form mappings.
-    await page.evaluate(() => {
-      DioptraTicketScan.scanImage = async () => DioptraTicketScan.parseTicketText("<R>\n-2.37 -1.12 178 9\n<-2.37 -1.12 178>\n<L>\n+1.37 -0.62 168 9\n<+1.37 -0.62 168>\nVD=8.0\nWD=40cm\nPD=62");
-    });
-    await page.locator("#odR2Sph").selectOption("4.00");
-    await page.locator("#ticketImageInput").setInputFiles({ name: "synthetic.png", mimeType: "image/png", buffer: Buffer.from("stubbed OCR") });
-    await page.locator("#scanStatus").filter({ hasText: /Imported/ }).waitFor();
-    assert.match(scannerDialogs.at(-1), /OD: -2\.37 \/ -1\.12 \/ 178° · 1\/3 repeats/);
-    assert.match(scannerDialogs.at(-1), /PD: distance 62 mm · near not recognized/);
-    assert.doesNotMatch(scannerDialogs.at(-1), /\\n/, "scanner confirmation uses real line breaks");
-    assert.equal(await page.locator("#odSelSph").inputValue(), "2.37");
-    assert.equal(await page.locator("#odSelCyl").inputValue(), "1.12");
-    assert.equal(await page.locator("#osSelSph").getAttribute("data-sign"), "1");
-    assert.equal(await page.locator("#odR1Q").inputValue(), "9");
-    assert.equal(await page.locator("#odR2Sph").inputValue(), "", "unrecognized repeat rows do not retain stale values");
-    assert.equal(await page.locator("#nearWd").inputValue(), "400");
-    acceptScannerImport = false;
-    await page.evaluate(() => {
-      DioptraTicketScan.scanImage = async () => DioptraTicketScan.parseTicketText("<R>\n-9.00 -1.00 90 9\n<-9.00 -1.00 90>\n<L>\n-8.00 -2.00 80 9\n<-8.00 -2.00 80>");
-    });
-    await page.locator("#ticketImageInput").setInputFiles({ name: "cancelled.png", mimeType: "image/png", buffer: Buffer.from("stubbed OCR") });
-    await page.locator("#scanStatus").filter({ hasText: /Cancelled/ }).waitFor();
-    assert.equal(await page.locator("#odSelSph").inputValue(), "2.37", "cancelled scan leaves the form untouched");
-    acceptScannerImport = true;
-    await page.evaluate(() => {
-      DioptraTicketScan.scanImage = async () => DioptraTicketScan.parseTicketText("<R>\n-7.00 -1.00 90 9\n<-7.00 -1.00 90>");
-    });
-    await page.locator("#ticketImageInput").setInputFiles({ name: "incomplete.png", mimeType: "image/png", buffer: Buffer.from("stubbed OCR") });
-    await page.locator("#scanStatus").filter({ hasText: /Scan failed/ }).waitFor();
-    assert.equal(await page.locator("#odSelSph").inputValue(), "2.37", "one-eye scans never partially overwrite the form");
-    await page.locator("#age").fill("30");
-    await page.getByRole("radio", { name: "Yes", exact: true }).click();
-    await page.locator("#odPrevSph").selectOption("4.00");
-    await page.locator("#previousWornMonths").fill("48");
-    await page.getByRole("radio", { name: "No", exact: true }).click();
-    await page.locator("#primaryAction").click();
-    for (const eye of ["od", "os"]) await page.locator(`#${eye}FinSph`).selectOption("0.00");
-    await page.locator("#primaryAction").click();
-    await page.locator("#optometristScore [data-value='5']").click();
-    await page.locator("#primaryAction").click();
-    const scanned = await page.evaluate(() => DioptraStorage.listCases().at(-1));
-    assert.equal(scanned.input.previousRx, null, "hidden stale previous Rx is excluded");
-    assert.equal(scanned.input.od.sphere, -2.37, "scan is not rounded by dropdown");
-    assert.equal(scanned.input.os.sphere, 1.37);
-    assert.equal(scanned.observations.near.workingDistanceCm, 40);
-    assert.equal(scanned.observations.near.nearPointCm, null);
-    assert.equal(scanned.observations.instrument.vertexMm, 12, "ticket VD cannot override the fixed refraction vertex");
-
-    // Tools are a separate workspace, not a shortcut around the blinded case flow.
-    const beforeTools = await page.evaluate(() => JSON.stringify(DioptraStorage.listCases()));
-    await page.locator("#age").fill("44");
-    await page.locator("#geniusTab").click();
-    assert.equal(await page.locator("#casePanel").isVisible(), false);
-    assert.equal(await page.locator("#actionBar").isVisible(), false);
-    assert.equal(await page.locator("#caseActions").isVisible(), false);
     assert.equal(await page.locator("#geniusPanel h1").innerText(), "Genius");
     assert.match(await page.locator("#geniusPanel .title-sub").innerText(), /^Visual assessment and guided refraction\.$/);
     const geniusSubmit = () => page.locator("#geniusForm button[type=submit]").click();
@@ -396,6 +161,12 @@ const server = http.createServer(async (req, res) => {
     await geniusSubmit();
     assert.equal(await page.locator("#geniusResults").isVisible(), true, await page.locator("#geniusError").innerText());
     assert.match(await page.locator("#geniusVersion").textContent(), /^Beryl 1\.1$/);
+    // Model selection: with no cases yet, Oculi starts with Beryl; Goshenite waits until it has learned.
+    assert.equal(await page.locator("#geniusEngine").getAttribute("data-value"), "beryl-v1.1");
+    assert.equal(await page.locator("#geniusEngineNote").innerText(), "Chosen by Oculi. It learns from every case you verify.");
+    assert.equal(await page.locator("#geniusEngine [data-value='goshenite-v1.0']").isDisabled(), true);
+    assert.equal(await page.locator("#geniusEngine [data-value='goshenite-v1.0']").getAttribute("title"), "Learning · 0 of 20 cases");
+    assert.equal(await page.locator("#geniusOdRangeRow").isVisible(), false, "no likely range before 8 verified cases");
     assert.equal(await page.locator("#geniusOdResult").innerText(), "−2.25 −1.00 × 180°");
     assert.equal(await page.locator("#geniusOsResult").innerText(), "+0.75 −0.50 × 090°");
     assert.equal(await page.locator("#geniusAddResult").innerText(), "+0.75 D");
@@ -458,6 +229,9 @@ const server = http.createServer(async (req, res) => {
     await page.locator("#geniusOdRefSph").selectOption("2.00");
     await page.getByRole("radio", { name: "Holds line", exact: true }).click();
     await preview();
+    assert.match(await page.locator("#geniusVerifyError").innerText(), /Rate the proposal/);
+    await page.locator("#geniusRating").getByRole("radio", { name: "4 Minor" }).click();
+    await preview();
     assert.equal(await page.locator("#geniusPrescription").isVisible(), true, await page.locator("#geniusVerifyError").innerText());
     for (const [id, value] of Object.entries({
       geniusPrescriptionSphereOd: "−2.00", geniusPrescriptionCylinderOd: "−1.00", geniusPrescriptionAxisOd: "180°",
@@ -486,7 +260,22 @@ const server = http.createServer(async (req, res) => {
     assert.equal(await page.locator("#geniusPatientNamePrint").innerText(), "Preview patient");
     assert.equal(await page.locator("#geniusPrescriptionNotesPrint").innerText(), "Test output only");
     assert.equal(await page.locator("#rxCoverPatient").innerText(), "Preview patient");
-    assert.equal(await page.evaluate(() => JSON.stringify(DioptraStorage.listCases())), beforeTools, "Genius never writes study cases");
+    // Save and Prepare Card keeps the case on this device, never with the name; preparing again updates it.
+    const geniusCases = () => page.evaluate(() => OculiCases.list().filter(c => c.source === "genius"));
+    let saved = await geniusCases();
+    assert.equal(saved.length, 1);
+    assert.ok(!JSON.stringify(saved[0]).includes("Preview patient") && !JSON.stringify(saved[0]).includes("Valeria"), "a case never holds a name");
+    assert.equal(saved[0].selection.engine, "beryl-v1.1");
+    assert.equal(saved[0].selection.overridden, false);
+    assert.equal(saved[0].verify.outcome, "refined");
+    assert.equal(saved[0].verify.rating, 4);
+    assert.deepEqual(saved[0].verify.rx.od, { sphere: -2, cylinder: -1, axis: 180 });
+    assert.ok(saved[0].proposals["beryl-v1.1"] && saved[0].proposals["heliodor-v1.0"] && !saved[0].proposals["goshenite-v1.0"]);
+    await page.locator("#geniusRating").getByRole("radio", { name: "5 As is" }).click();
+    await preview();
+    saved = await geniusCases();
+    assert.equal(saved.length, 1, "preparing the card again updates the same case");
+    assert.equal(saved[0].verify.rating, 5);
     await page.setViewportSize({ width: 320, height: 900 });
     await settle(page);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "Genius has no mobile overflow");
@@ -497,11 +286,82 @@ const server = http.createServer(async (req, res) => {
     await page.locator("#geniusAge").fill("43");
     assert.equal(await page.locator("#geniusResults").isVisible(), false, "editing removes stale Genius output");
 
+    // The next patient: Heliodor has no verified case yet, so model selection tries it. You can switch back.
+    await geniusSubmit();
+    assert.equal(await page.locator("#geniusEngine").getAttribute("data-value"), "heliodor-v1.0");
+    assert.match(await page.locator("#geniusVersion").textContent(), /^Heliodor 1\.0$/);
+    assert.equal(await page.locator("#geniusEngineNote").innerText(), "Chosen by Oculi from 1 verified case.");
+    await page.locator("#geniusVaOd").selectOption("20/20");
+    await page.locator("#geniusEngine").getByRole("radio", { name: "Beryl" }).click();
+    assert.match(await page.locator("#geniusVersion").textContent(), /^Beryl 1\.1$/);
+    assert.equal(await page.locator("#geniusEngineNote").innerText(), "Your choice. Oculi suggested Heliodor.");
+    assert.equal(await page.locator("#geniusVaOd").inputValue(), "", "a different Rx starts verification again");
+    await page.locator("#geniusVaOd").selectOption("20/20");
+    await page.locator("#geniusVaOs").selectOption("20/20");
+    await page.getByRole("radio", { name: "Comfortable", exact: true }).click();
+    await page.getByRole("radio", { name: "Accepted", exact: true }).click();
+    await page.locator("#geniusRating").getByRole("radio", { name: "5 As is" }).click();
+    await preview();
+    saved = await geniusCases();
+    assert.equal(saved.length, 2);
+    assert.deepEqual([saved[1].selection.engine, saved[1].selection.recommended, saved[1].selection.overridden], ["beryl-v1.1", "heliodor-v1.0", true]);
+
+    // Follow-ups: every verified case waits for one; it records tolerance and adaptation.
+    await page.locator("#geniusFollowTab").click();
+    assert.equal(await page.locator(".follow-up-row").count(), 2);
+    assert.equal(await page.locator("#geniusFollowCount").isVisible(), false, "nothing is due before day 7");
+    await page.evaluate(() => { const cases = OculiCases.list(); cases[0].savedAt = new Date(Date.now() - 10 * 86400000).toISOString(); localStorage.setItem(OculiCases.KEY, JSON.stringify(cases)); });
+    await page.reload();
+    assert.equal(await page.locator("#geniusFollowCount").innerText(), "1");
+    await page.locator("#geniusFollowTab").click();
+    assert.match(await page.locator(".follow-up-row").first().innerText(), /G-\d{4}-\d{2}-\d{2}-001[\s\S]*OD −2\.00 −1\.00 × 180°[\s\S]*Due · day 10/);
+    await page.locator(".follow-up-row").first().click();
+    assert.match(await page.locator("#followUpMeta").innerText(), /42 years · examined 10 days ago · Beryl 1\.1/);
+    await page.locator("#fuSave").click();
+    assert.match(await page.locator("#fuError").innerText(), /how the glasses are going/);
+    await page.locator("#fuStatus").getByRole("radio", { name: "Tolerated", exact: true }).click();
+    assert.equal(await page.locator("#fuAdaptation").isVisible(), true);
+    await page.locator("#fuAction").getByRole("radio", { name: "Nothing" }).click();
+    await page.locator("#fuMethod").getByRole("radio", { name: "Phone" }).click();
+    await page.locator("#fuSave").click();
+    assert.match(await page.locator("#fuError").innerText(), /adaptation/);
+    await page.locator("#fuAdapt").getByRole("radio", { name: "Adapted", exact: true }).click();
+    await page.locator("#fuAdaptDays").fill("30");
+    await page.locator("#fuSave").click();
+    assert.match(await page.locator("#fuError").innerText(), /0 to 10/);
+    await page.locator("#fuAdaptDays").fill("4");
+    await page.locator("#fuSave").click();
+    await page.locator("#toast").filter({ hasText: /follow-up saved/ }).waitFor();
+    assert.equal(await page.locator(".follow-up-row").count(), 1);
+    assert.equal(await page.locator("#geniusFollowCount").isVisible(), false);
+    const followed = (await geniusCases())[0].followUp;
+    assert.deepEqual([followed.tolerance.status, followed.adaptation.status, followed.adaptation.days, followed.method], ["tolerated", "adapted", 4, "telephone"]);
+    await page.locator(".follow-up-row").first().click();
+    await page.locator("#fuStatus").getByRole("radio", { name: "Glasses not made" }).click();
+    assert.equal(await page.locator("#fuAction").isVisible(), false);
+    assert.equal(await page.locator("#fuAdaptation").isVisible(), false, "no adaptation without glasses");
+    await page.getByRole("button", { name: "Cancel", exact: true }).click();
+
+    // Learning: what the two cases taught model selection, and the CSV.
+    await page.locator("#geniusLearnTab").click();
+    assert.equal(await page.locator("#learnCases").innerText(), "2");
+    assert.equal(await page.locator("#learnStatus").innerText(), "Learning · 2 of 20 cases");
+    assert.equal(await page.locator("#learnAdapt").innerText(), "Needs 3 follow-ups");
+    const rows = await standings();
+    assert.deepEqual(rows.map(r => r[1]), ["2", "0", "0"], "only the engine used is scored on a Genius case");
+    const download = page.waitForEvent("download");
+    await page.locator("#learnExport").click();
+    const csv = await fs.readFile(await (await download).path(), "utf8");
+    const csvRows = csv.trim().split("\n");
+    assert.equal(csvRows.length, 3);
+    assert.match(csvRows[0], /^case_id,source,saved_at,age,/);
+    assert.ok(!csv.includes("Preview patient"));
+    await page.locator("#geniusExamTab").click();
+
     // The ticket scanner fills Genius's own tables, repeats included.
     await page.evaluate(() => {
       DioptraTicketScan.scanImage = async () => DioptraTicketScan.parseTicketText("<R>\n-2.37 -1.12 178 9\n-2.50 -1.00 178 8\n<-2.37 -1.12 178>\n<L>\n+1.37 -0.62 168 9\n<+1.37 -0.62 168>\nPD=62");
     });
-    const clinicalBeforeScan = await page.locator("#odSelSph").inputValue();
     await page.locator("#geniusTicketInput").setInputFiles({ name: "genius.png", mimeType: "image/png", buffer: Buffer.from("stubbed OCR") });
     await page.locator("#geniusScanStatus").filter({ hasText: /Imported/ }).waitFor();
     assert.equal(await page.locator("#geniusOdSelSph").inputValue(), "2.37");
@@ -510,14 +370,10 @@ const server = http.createServer(async (req, res) => {
     assert.equal(await page.locator("#geniusOsSelSph").getAttribute("data-sign"), "1");
     assert.equal(await page.locator("#geniusPdOdDist").inputValue(), "31", "a ticket's binocular PD starts each eye at half");
     assert.equal(await page.locator("#geniusPdOsDist").inputValue(), "31");
-    assert.equal(await page.locator("#odSelSph").inputValue(), clinicalBeforeScan, "Genius scans never touch the Clinical Study form");
     await page.locator("#geniusReset").click();
     assert.equal(await page.locator("#geniusAge").inputValue(), "");
     assert.equal(await page.locator("#geniusGlassesFields").isVisible(), false);
     await page.locator("#calculatorTab").click();
-    assert.equal(await page.locator("#casePanel").isVisible(), false);
-    assert.equal(await page.locator("#actionBar").isVisible(), false);
-    assert.equal(await page.locator("#caseActions").isVisible(), false);
     assert.deepEqual(await page.locator("#calculatorPanel .calculator-tabs [role=tab]").allTextContents(), ["Vertex", "Spherical Equivalent", "Transposition"]);
     assert.equal(await page.locator("#conversionControls").isVisible(), true);
     await page.locator("#calculatorForm button[type=submit]").click();
@@ -572,13 +428,10 @@ const server = http.createServer(async (req, res) => {
     await page.keyboard.press("ArrowLeft");
     assert.equal(await page.locator("#geniusTab").getAttribute("aria-selected"), "true");
     await page.keyboard.press("ArrowLeft");
-    assert.equal(await page.locator("#caseTab").getAttribute("aria-selected"), "true");
-    assert.equal(await page.locator("#age").inputValue(), "44");
-    await page.locator("#newCaseBtn").click();
-    await page.getByRole("button", { name: "Discard", exact: true }).click();
-    await page.locator("#caseTab").focus();
+    assert.equal(await page.locator("#calculatorTab").getAttribute("aria-selected"), "true", "arrow keys wrap round the three workspaces");
+    await page.locator("#geniusTab").focus();
     await page.keyboard.press("End");
-    assert.equal(await page.locator("#calcSphere").inputValue(), "-2.00", "case reset preserves calculator inputs");
+    assert.equal(await page.locator("#calcSphere").inputValue(), "-2.00", "switching workspaces keeps calculator inputs");
     assert.equal(await page.locator("#calcSE").innerText(), "−0.50 D");
 
     await page.locator("#calculatorConversionTab").click();
@@ -668,114 +521,37 @@ const server = http.createServer(async (req, res) => {
     await page.locator("#calculatorSeTab").click();
     await page.locator("#calculatorForm button[type=submit]").click();
     assert.equal(await page.locator("#calcSE").innerText(), "+1.25 D");
-    assert.equal(await page.evaluate(() => JSON.stringify(DioptraStorage.listCases())), beforeTools);
-    await page.locator("#caseTab").click();
-    await page.locator("#age").fill("44");
-    for (const eye of ["od", "os"]) {
-      await page.locator(`#${eye}SelSph`).selectOption("1.00");
-      await page.locator(`#${eye}SelCyl`).selectOption("0.00");
-      assert.equal(await page.locator(`#${eye}SelAx`).inputValue(), "0");
-      assert.equal(await page.locator(`#${eye}SelAx`).isDisabled(), true);
-    }
-    // Axis transitions never leave a meaningless 0° on a nonzero cylinder.
-    await page.locator("#odSelCyl").selectOption("0.25");
-    assert.equal(await page.locator("#odSelAx").isEnabled(), true);
-    assert.equal(await page.locator("#odSelAx").inputValue(), "");
-    await page.locator("#primaryAction").click();
-    assert.equal(await page.locator("body").getAttribute("data-stage"), "measure");
-    await page.locator("#odSelAx").selectOption("180");
-    await page.locator("#odSelCyl").selectOption("0.00");
-    assert.equal(await page.locator("#odSelAx").inputValue(), "0");
-    await page.locator("#odSelCyl").selectOption("");
-    assert.equal(await page.locator("#odSelAx").isEnabled(), true);
-    assert.equal(await page.locator("#odSelAx").inputValue(), "");
-    await page.locator("#odSelCyl").selectOption("0.00");
-    for (const suffix of ["Od", "Os"]) {
-      await page.locator(`#va${suffix}`).selectOption("20/40");
-      await page.locator(`#ph${suffix}`).selectOption("20/25");
-      await page.locator(`#va${suffix}`).selectOption("20/25");
-      assert.equal(await page.locator(`#ph${suffix}`).inputValue(), "", "20/25 makes pinhole redundant");
-      assert.equal(await page.locator(`#ph${suffix}`).isDisabled(), true);
-      await page.locator(`#va${suffix}`).selectOption("20/30");
-      assert.equal(await page.locator(`#ph${suffix}`).isEnabled(), true, "20/30 still allows pinhole");
-      await page.locator(`#va${suffix}`).selectOption("20/20");
-      assert.equal(await page.locator(`#ph${suffix}`).isDisabled(), true);
-      await page.locator(`#va${suffix}`).selectOption("20/15");
-      assert.equal(await page.locator(`#ph${suffix}`).isDisabled(), true);
-      await page.locator(`#va${suffix}`).selectOption("");
-      assert.equal(await page.locator(`#ph${suffix}`).isEnabled(), true);
-      assert.equal(await page.locator(`#ph${suffix}`).inputValue(), "");
-      await page.locator(`#va${suffix}`).selectOption("20/40");
-      await page.locator(`#ph${suffix}`).selectOption("20/20");
-    }
-    await page.locator("#vaOd").selectOption("20/20");
-    assert.equal(await page.locator("#phOs").inputValue(), "20/20", "VA rule is per eye");
-    await page.getByRole("radio", { name: "With correction", exact: true }).click();
+    // Genius axis rules: a zero cylinder means sphere only, and a new cylinder asks for its axis.
+    await page.locator("#geniusTab").click();
+    await page.locator("#geniusOdSelCyl").selectOption("0.25");
+    assert.equal(await page.locator("#geniusOdSelAx").isEnabled(), true);
+    assert.equal(await page.locator("#geniusOdSelAx").inputValue(), "");
+    await page.locator("#geniusOdSelAx").selectOption("180");
+    await page.locator("#geniusOdSelCyl").selectOption("0.00");
+    assert.equal(await page.locator("#geniusOdSelAx").inputValue(), "0");
+    assert.equal(await page.locator("#geniusOdSelAx").isDisabled(), true);
+    await page.locator("#geniusOdSelCyl").selectOption("");
+    assert.equal(await page.locator("#geniusOdSelAx").isEnabled(), true);
+    assert.equal(await page.locator("#geniusOdSelAx").inputValue(), "");
+
+    // Every Genius view, light and dark, from 320 px to desktop.
     for (const colorScheme of ["light", "dark"]) {
       await page.emulateMedia({ colorScheme });
-      for (const width of [320, 390, 1280]) {
-        await page.setViewportSize({ width, height: 900 });
-        await settle(page);
-        const overflow = await page.evaluate(() => ({ width: innerWidth, scroll: document.documentElement.scrollWidth,
-          elements: [...document.querySelectorAll("body *")].filter(e => e.getBoundingClientRect().width && e.getBoundingClientRect().right > innerWidth + 1).map(e => ({ tag: e.tagName, id: e.id, cls: e.className, right: e.getBoundingClientRect().right })).slice(0, 15) }));
-        assert.ok(overflow.scroll <= width, `${colorScheme} refraction overflow at ${width}: ${JSON.stringify(overflow)}`);
+      for (const [tab, name] of [["#geniusExamTab", "exam"], ["#geniusFollowTab", "follow-ups"], ["#geniusLearnTab", "learning"]]) {
+        await page.locator(tab).click();
+        for (const width of [320, 390, 1280]) {
+          await page.setViewportSize({ width, height: 900 });
+          await settle(page);
+          const overflow = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth,
+            over: [...document.querySelectorAll("body *")].filter(e => e.getBoundingClientRect().width && e.getBoundingClientRect().right > innerWidth + 1)
+              .map(e => `${e.tagName}#${e.id}.${String(e.className).split(" ")[0]}:${Math.round(e.getBoundingClientRect().right)}`).slice(0, 8) }));
+          assert.ok(overflow.scroll <= width, `${colorScheme} Genius ${name} overflow at ${width}: ${JSON.stringify(overflow)}`);
+          if (process.env.DIOPTRA_SCREENSHOT_DIR && width !== 320) await page.screenshot({ path: path.join(process.env.DIOPTRA_SCREENSHOT_DIR, `genius-${name}-${colorScheme}-${width}.png`), fullPage: true });
+        }
       }
-      if (process.env.DIOPTRA_SCREENSHOT_DIR) await page.screenshot({ path: path.join(process.env.DIOPTRA_SCREENSHOT_DIR, `refraction-${colorScheme}-1280.png`), fullPage: true });
     }
-    await page.locator("#primaryAction").click();
-    assert.equal(await page.locator("body").getAttribute("data-stage"), "refract", await page.locator("#toast").innerText());
-    await page.locator("#calculatorTab").click();
-    await page.locator("#caseTab").click();
-    assert.equal(await page.locator("body").getAttribute("data-stage"), "refract");
-    assert.equal(await page.locator("#comparisonContent").innerHTML(), "", "tab switch never reveals the locked prediction");
-    for (const eye of ["od", "os"]) {
-      await page.locator(`#${eye}FinSph`).selectOption("1.00");
-      assert.equal(await page.locator(`#${eye}FinAx`).inputValue(), "0", "blank optional cylinder means sphere only");
-      await page.locator(`#${eye}FinCyl`).selectOption("0.25");
-      assert.equal(await page.locator(`#${eye}FinAx`).isEnabled(), true);
-      await page.locator(`#${eye}FinAx`).selectOption("90");
-      await page.locator(`#${eye}FinCyl`).selectOption("0.00");
-      assert.equal(await page.locator(`#${eye}FinAx`).inputValue(), "0");
-    }
-    await page.locator("#primaryAction").click();
-    assert.equal(await page.locator("body").getAttribute("data-stage"), "compare");
-    await page.locator("#optometristScore [data-value='5']").click();
-    await page.locator("#primaryAction").click();
-    const zeroCase = await page.evaluate(() => DioptraStorage.listCases().at(-1));
-    assert.equal(zeroCase.entryRevision, "beryl-v11-1");
-    assert.equal(zeroCase.agreement.total, 4, "sphere-only axes are excluded, not free passes");
-    assert.equal(zeroCase.input.od.pinhole, "");
-    assert.equal(zeroCase.input.os.pinhole, "20/20");
-    for (const eye of ["od", "os"]) {
-      for (const rx of [zeroCase.input[eye], zeroCase.actual[eye], zeroCase.prediction[eye], zeroCase.shadow.prediction[eye], ...Object.values(zeroCase.prediction[eye].candidates)]) {
-        assert.equal(rx.axis, 0);
-      }
-      assert.equal(await page.locator(`#${eye}SelAx`).isEnabled(), true);
-      assert.equal(await page.locator(`#${eye}SelAx`).inputValue(), "");
-    }
-    assert.equal(await page.locator("#phOd").isEnabled(), true);
-    assert.equal(await page.evaluate(() => JSON.stringify(DioptraStorage.listCases()[0])), historical);
-    const zeroCSV = await page.evaluate(() => DioptraStorage.toShadowCSV([DioptraStorage.listCases().at(-1)]));
-    const zeroRows = zeroCSV.split("\n").map(r => r.split(","));
-    for (const row of zeroRows.slice(1).filter(r => r.length > 1)) {
-      for (const field of ["ar_sel_axis", "pred_axis", "final_axis"]) assert.equal(row[zeroRows[0].indexOf(field)], "0");
-      assert.equal(row[zeroRows[0].indexOf("axis_error")], "", "sphere-only axis is not scored");
-    }
-    // Scanner imports obey the same rule, including repeated readings.
-    await page.evaluate(() => {
-      DioptraTicketScan.scanImage = async () => DioptraTicketScan.parseTicketText("<R>\n+0.25 -0.00 180 9\n<+0.25 -0.00 180>\n<L>\n+0.25 -0.25 115 9\n<+0.25 -0.25 115>");
-    });
-    await page.locator("#ticketImageInput").setInputFiles({ name: "zero.png", mimeType: "image/png", buffer: Buffer.from("stubbed OCR") });
-    await page.locator("#scanStatus").filter({ hasText: /Imported/ }).waitFor();
-    for (const prefix of ["odR1", "odSel"]) {
-      assert.equal(await page.locator(`#${prefix}Ax`).inputValue(), "0");
-      assert.equal(await page.locator(`#${prefix}Ax`).isDisabled(), true);
-    }
-    assert.equal(await page.locator("#osSelAx").inputValue(), "115");
-    assert.equal(await page.locator("#osSelAx").isEnabled(), true);
-    assert.equal(await page.locator("#odR2Ax").inputValue(), "", "unused repeat stays empty");
     assert.deepEqual(errors, []);
-    console.log("PASS: Beryl v1.1 case form, Heliodor comparison, VA condition, checks, endpoint and per-eye ADD, cohort isolation, previous Rx, exports, Genius, calculators and layouts");
+    console.log("PASS: Genius with model selection, saved cases, follow-ups and learning; Clinical Study migration; Tools and layouts");
   } finally {
     if (browser) await browser.close();
     await new Promise(resolve => server.close(resolve));

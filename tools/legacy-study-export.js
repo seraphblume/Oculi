@@ -1,3 +1,5 @@
+// The Clinical Study CSV exporters, kept for offline research only: tools/fit-offsets.js reads
+// their format, and earlier exports keep using it. Oculi itself no longer loads this file.
 (function () {
   const KEY = "project-dioptra-cases-v1";
 

@@ -79,6 +79,7 @@ async function genius(page, worst) {
   await page.getByRole("radio", { name: "Comfortable", exact: true }).click();
   await page.getByRole("radio", { name: "Holds line", exact: true }).click();
   await page.getByRole("radio", { name: "Refined", exact: true }).click();
+  await page.locator("#geniusRating").getByRole("radio", { name: "4 Minor" }).click();
   await page.locator("#geniusPreview").click();
   assert.equal(await page.locator("#geniusPrescription").isVisible(), true, await page.locator("#geniusVerifyError").innerText());
   if (worst) {
@@ -137,7 +138,7 @@ async function genius(page, worst) {
       const box = /\/MediaBox \[0 0 ([\d.]+) ([\d.]+)\]/.exec(Buffer.from(bytes).toString("latin1"));
       assert.ok(Math.abs(Number(box[1]) - 255.12) < 1.5 && Math.abs(Number(box[2]) - 453.54) < 1.5, `printed at 90 × 160 mm, got ${box[1]} × ${box[2]}`);
       await page.emulateMedia({ media: "print" });
-      const hidden = await page.evaluate(() => ["navbar", "geniusForm", "geniusResults", "actionBar"].map(id => getComputedStyle(document.getElementById(id)).display));
+      const hidden = await page.evaluate(() => ["navbar", "geniusForm", "geniusResults", "geniusLearnView"].map(id => getComputedStyle(document.getElementById(id)).display));
       assert.deepEqual(hidden, ["none", "none", "none", "none"], "print hides everything but the card");
       assert.equal(await page.locator("#geniusPatientNamePrint").isVisible(), true);
       const printedOver = await page.evaluate(() => { const p = document.getElementById("rxFit"); return p.scrollHeight - p.clientHeight; });

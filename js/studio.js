@@ -54,8 +54,11 @@
     const rows = [
       [releaseName(), "Primary"],
       [(() => { const e = engines.ENGINES[engines.shadowId()]; return `${e.label} ${e.version().split(".").slice(0, 2).join(".")}`; })(), "Comparison"],
-      ["Goshenite 1.0", "Flagship · learning from outcomes"],
+      ["Goshenite 1.0", "Flagship · learns from your cases"],
+      ["ZL Bandit · Online · Survival", "Model selection and learning"],
+      ["ZL Gp · Uncertainty", "Likely range"],
       [`ZL Retina ${window.ZLRetina ? window.ZLRetina.version : ""}`.trim(), "Genius and Clarity"],
+      ["ZL Accommodation · Contrast · Glare", "Clarity at night"],
       [`ZL Thickness ${window.ZLThickness ? window.ZLThickness.version : ""}`.trim(), "Lens Studio"]
     ];
     return rows.map(([name, role]) => `<div class="row"><span class="row-label">${name}</span><span class="row-detail">${role}</span></div>`).join("");

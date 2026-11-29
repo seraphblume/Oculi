@@ -2,10 +2,10 @@
   "use strict";
   const $ = id => document.getElementById(id);
   const optics = window.DioptraOptics;
-  const tabs = [$("caseTab"), $("geniusTab"), $("showcaseTab"), $("calculatorTab")];
-  const panels = [$("casePanel"), $("geniusPanel"), $("showcasePanel"), $("calculatorPanel")];
-  const views = ["case", "genius", "showcase", "calculator"];
-  const scrollPositions = [0, 0, 0, 0];
+  const tabs = [$("geniusTab"), $("showcaseTab"), $("calculatorTab")];
+  const panels = [$("geniusPanel"), $("showcasePanel"), $("calculatorPanel")];
+  const views = ["genius", "showcase", "calculator"];
+  const scrollPositions = [0, 0, 0];
   let selected = 0;
   let result = null;
   const show$ = window.OculiRx.displayMinus; // typographic minus on screen; copied text stays ASCII
@@ -19,8 +19,6 @@
       tab.tabIndex = i === index ? 0 : -1;
       panels[i].hidden = i !== index;
     });
-    $("actionBar").hidden = index !== 0;
-    $("caseActions").hidden = index !== 0;
     document.body.dataset.view = views[index];
     document.querySelector(".skip-link").href = `#${panels[index].id}`;
     window.scrollTo({ top: scrollPositions[index], behavior: "instant" });

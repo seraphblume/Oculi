@@ -57,6 +57,12 @@ jobs:
         run: node tests/zl-thickness.test.js
       - name: Lens Studio geometry
         run: node tests/lens-studio.test.js
+      - name: ZL Learning and Confidence parity with the Python packages
+        run: node tests/zl-learning.test.js
+      - name: ZL Perception parity with the Python packages
+        run: node tests/zl-perception.test.js
+      - name: Goshenite, model selection and the Clinical Study migration
+        run: node tests/goshenite.test.js
 
       - name: Install browser test runtime
         run: |

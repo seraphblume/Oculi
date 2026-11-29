@@ -13,7 +13,7 @@ function load(files) {
 const baseFiles = ["js/vertex.js", "js/config.js", "js/algorithm.js", "js/config-v03.js"];
 const w = load([...baseFiles, "js/engine-v03.js", "js/config-v04.js", "js/engine-v04.js", "js/config-v10.js", "js/engine-v10.js",
   "js/config-beryl-v11.js", "js/engine-beryl-v11.js", "js/config-heliodor-v10.js", "js/engine-heliodor-v10.js",
-  "js/scoring.js", "js/engines.js", "js/storage.js"]);
+  "js/scoring.js", "js/engines.js", "tools/legacy-study-export.js"]);
 const eye = (sphere = -2, cylinder = -1, axis = 90) => ({ sphere, cylinder, axis });
 const input = age => ({ age, instrument: { vertexMm: 12 }, od: eye(), os: eye() });
 const withoutTime = p => { const copy = JSON.parse(JSON.stringify(p)); delete copy.lockedAt; return copy; };

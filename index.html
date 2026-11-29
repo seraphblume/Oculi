@@ -25,291 +25,35 @@
     } catch (e) {}
   </script>
 </head>
-<body data-stage="measure" data-view="case">
-  <a class="skip-link" href="#casePanel">Skip to content</a>
+<body data-view="genius">
+  <a class="skip-link" href="#geniusPanel">Skip to content</a>
   <header class="navbar" id="navbar">
     <div class="navbar-inner">
       <button class="brand brand-button" id="aboutBtn" type="button" aria-haspopup="dialog" aria-label="About Oculi">Oculi<span class="brand-caption">REFRACTION STUDIO</span></button>
       <div class="view-tabs" role="tablist" aria-label="Workspace">
-        <button id="caseTab" role="tab" aria-selected="true" aria-controls="casePanel" type="button">Clinical Study</button>
-        <button id="geniusTab" role="tab" aria-selected="false" aria-controls="geniusPanel" tabindex="-1" type="button">Genius</button>
+        <button id="geniusTab" role="tab" aria-selected="true" aria-controls="geniusPanel" type="button">Genius</button>
         <button id="showcaseTab" role="tab" aria-selected="false" aria-controls="showcasePanel" tabindex="-1" type="button">Showcase</button>
         <button id="calculatorTab" role="tab" aria-selected="false" aria-controls="calculatorPanel" tabindex="-1" type="button">Tools</button>
-      </div>
-      <div class="nav-actions" id="caseActions">
-        <button id="newCaseBtn" class="nav-button" type="button">New Case</button>
-        <button id="exportBtn" class="nav-button" type="button">Export</button>
       </div>
       <span id="navTitle" hidden>Oculi</span>
     </div>
   </header>
 
   <main>
-  <!-- ================================================================ Clinical Study -->
-  <section class="content" id="casePanel" role="tabpanel" aria-labelledby="caseTab" tabindex="0">
-    <div class="large-title">
-      <h1 id="caseTitle">Case</h1>
-      <p id="engineLine" class="title-sub"></p>
-    </div>
-
-    <ol class="stepper" aria-label="Case progress">
-      <li data-step="measure"><span class="step-dot">1</span>Measure</li>
-      <li data-step="refract"><span class="step-dot">2</span>Refract</li>
-      <li data-step="compare"><span class="step-dot">3</span>Compare</li>
-    </ol>
-
-    <!-- 1 · Measure ------------------------------------------------------- -->
-    <fieldset id="measureSection" class="stage-section">
-      <h2 class="group-header">Patient</h2>
-      <div class="group">
-        <label class="row">
-          <span class="row-label">Age</span>
-          <input id="age" class="row-input num" type="text" inputmode="numeric" autocomplete="off" placeholder="Years" />
-        </label>
-        <div class="row">
-          <span class="row-label">Previous Rx</span>
-          <div class="segmented" id="previousRxKnown" data-value="" role="radiogroup" aria-label="Previous Rx known">
-            <button type="button" data-value="" role="radio">Unknown</button>
-            <button type="button" data-value="yes" role="radio">Yes</button>
-            <button type="button" data-value="no" role="radio">No</button>
-          </div>
-        </div>
-      </div>
-
-      <h2 class="group-header">History</h2>
-      <div class="group">
-        <div class="row stacked">
-          <span class="row-caption">Symptoms</span>
-          <div class="chips" id="symptomChips"></div>
-          <input id="symptomOtherText" class="inline-input" type="text" placeholder="Other symptom (optional)" />
-        </div>
-        <div class="row stacked">
-          <span class="row-caption">Medical background</span>
-          <div class="chips" id="medicalChips"></div>
-        </div>
-      </div>
-      <p id="warningNote" class="group-footer warning-footer" hidden>New flashes or floaters: refer to an eye doctor before prescribing.</p>
-      <h2 class="group-header section-header"><span class="section-number">1</span>Visual acuity</h2>
-      <div class="group va-group">
-        <table class="va-table va-table-2">
-          <thead><tr><th scope="col"><span class="visually-hidden">Measure</span></th><th scope="col">OD</th><th scope="col">OS</th></tr></thead>
-          <tbody>
-            <tr><th scope="row">Distance VA</th><td><select id="vaOd" class="va-select" aria-label="OD distance VA"></select></td><td><select id="vaOs" class="va-select" aria-label="OS distance VA"></select></td></tr>
-            <tr><th scope="row">Pinhole VA</th><td><select id="phOd" class="va-select" aria-label="OD pinhole VA"></select></td><td><select id="phOs" class="va-select" aria-label="OS pinhole VA"></select></td></tr>
-          </tbody>
-        </table>
-      </div>
-      <div class="group">
-        <div class="row">
-          <span class="row-label">VA measured</span>
-          <div class="segmented" id="vaCondition" data-value="" role="radiogroup" aria-label="VA measured">
-            <button type="button" data-value="unaided" role="radio">Unaided</button>
-            <button type="button" data-value="corrected" role="radio">With correction</button>
-          </div>
-        </div>
-      </div>
-      <p class="group-footer">Pinhole isn’t needed at 20/25 or better.</p>
-
-      <h2 class="group-header section-header"><span class="section-number">2</span>Initial refraction</h2>
-      <fieldset id="previousRxFields" hidden disabled>
-        <h3 class="sub-header">Previous prescription</h3>
-        <div class="eye-columns">
-          <section class="eye-section"><div class="group rx-table final" id="previous-od"></div></section>
-          <section class="eye-section"><div class="group rx-table final" id="previous-os"></div></section>
-        </div>
-        <div class="group">
-          <label class="row"><span class="row-label">Previous ADD</span><select id="previousAdd" class="row-select"></select></label>
-          <label class="row"><span class="row-label">Time wearing this Rx</span><span class="row-value"><input id="previousWornMonths" class="row-input num short" type="number" min="0" max="600" step="1" list="rxDurationOptions" placeholder="Unknown" aria-label="Time wearing previous Rx in months" /><span class="unit">months</span></span></label>
-        </div>
-        <datalist id="rxDurationOptions"><option value="3"></option><option value="6"></option><option value="12"></option><option value="18"></option><option value="24"></option><option value="36"></option><option value="60"></option><option value="120"></option></datalist>
-        <p class="group-footer">Minus cylinder; leave it blank for sphere only. Duration is optional (0 is under a month).</p>
-      </fieldset>
-
-      <h3 class="sub-header">Autorefractor</h3>
-      <div class="group">
-        <div class="row scan-row">
-          <div>
-            <span class="row-label">Scan ticket</span>
-            <span class="scan-caption">Read locally. Only the numbers are kept, never the photo or the name.</span>
-          </div>
-          <button id="scanTicketBtn" class="scan-button" type="button">Scan</button>
-          <input id="ticketImageInput" type="file" accept="image/*" capture="environment" hidden />
-        </div>
-        <div id="scanStatusRow" class="row" hidden>
-          <span class="row-label">Scanner</span>
-          <span id="scanStatus" class="row-detail">Ready</span>
-        </div>
-      </div>
-
-      <div class="eye-columns">
-        <section class="eye-section" data-eye="od">
-          <h4 class="eye-header">Right eye · OD</h4>
-          <div class="group rx-table" id="ar-od"></div>
-        </section>
-        <section class="eye-section" data-eye="os">
-          <h4 class="eye-header">Left eye · OS</h4>
-          <div class="group rx-table" id="ar-os"></div>
-        </section>
-      </div>
-      <p class="group-footer">The bracketed line ‹ › is required; the readings are optional. Q is the reliability digit.</p>
-
-      <h3 class="sub-header">Near</h3>
-      <div class="group">
-        <div class="row">
-          <span class="row-label">PD distance / near</span>
-          <span class="row-value">
-            <input id="pdDistance" class="row-input num short" type="text" inputmode="decimal" placeholder="—" aria-label="Distance PD" />
-            <span class="unit">/</span>
-            <input id="pdNear" class="row-input num short" type="text" inputmode="decimal" placeholder="—" aria-label="Near PD" />
-            <span class="unit">mm</span>
-          </span>
-        </div>
-        <label class="row">
-          <span class="row-label">Working distance</span>
-          <span class="row-value"><input id="nearWd" class="row-input num" type="text" inputmode="decimal" placeholder="400" aria-label="Near working distance in mm" /><span class="unit">mm</span></span>
-        </label>
-        <label class="row">
-          <span class="row-label">Near point</span>
-          <span class="row-value"><input id="nearPoint" class="row-input num" type="text" inputmode="decimal" placeholder="—" aria-label="Near point in mm" /><span class="unit">mm</span></span>
-        </label>
-      </div>
-      <p class="group-footer">Optional. Vertex is fixed at 12 mm.</p>
-
-      <details class="group disclosure" id="kSection">
-        <summary class="row disclosure-row"><span class="row-label">Keratometry</span><span class="row-detail">Optional</span></summary>
-        <div id="k-fields"></div>
-      </details>
-    </fieldset>
-
-    <!-- 2 · Refract ------------------------------------------------------- -->
-    <fieldset id="refractSection" class="stage-section" hidden>
-      <div class="locked-card">
-        <svg class="locked-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10V7a5 5 0 0 1 10 0v3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><rect x="4.5" y="10" width="15" height="11" rx="2.5" fill="currentColor"/></svg>
-        <div>
-          <strong>Prediction locked</strong>
-          <span id="lockedDetail">Hidden until you reveal.</span>
-        </div>
-      </div>
-
-      <div class="eye-columns">
-        <section class="eye-section">
-          <h2 class="group-header">Your final Rx · OD</h2>
-          <div class="group rx-table final" id="final-od"></div>
-        </section>
-        <section class="eye-section">
-          <h2 class="group-header">Your final Rx · OS</h2>
-          <div class="group rx-table final" id="final-os"></div>
-        </section>
-      </div>
-
-      <div class="group">
-        <label class="row"><span class="row-label" id="finalAddLabel">ADD</span><select id="finalAdd" class="row-select"></select></label>
-        <div class="row">
-          <span class="row-label">Different ADD per eye</span>
-          <label class="switch"><input id="finalAddSplit" type="checkbox" role="switch" aria-label="Different ADD per eye" /><span aria-hidden="true"></span></label>
-        </div>
-        <label class="row" id="finalAddOsRow" hidden><span class="row-label">ADD · OS</span><select id="finalAddOs" class="row-select"></select></label>
-        <label class="row"><span class="row-label">Note</span><input id="finalNote" class="row-input" type="text" placeholder="Optional" /></label>
-      </div>
-      <p class="group-footer">Enter the prescription from your own exam. The prediction stays hidden until you reveal it.</p>
-
-      <h2 class="group-header">Checks</h2>
-      <div class="group">
-        <label class="row"><span class="row-label">Final VA · OD</span><select id="finalVaOd" class="row-select"></select></label>
-        <label class="row"><span class="row-label">Final VA · OS</span><select id="finalVaOs" class="row-select"></select></label>
-        <label class="row"><span class="row-label">Final VA · both eyes</span><select id="finalVaOu" class="row-select"></select></label>
-        <div class="row">
-          <span class="row-label">+0.25 D over both eyes</span>
-          <div class="segmented" id="plusTest" data-value="" role="radiogroup" aria-label="Plus 0.25 test">
-            <button type="button" data-value="held" role="radio">Holds line</button>
-            <button type="button" data-value="blurred" role="radio">Blurs</button>
-          </div>
-        </div>
-      </div>
-      <p class="group-footer">Optional. If the line still holds through +0.25 D, the Rx may carry extra minus.</p>
-
-      <h2 class="group-header">Endpoint</h2>
-      <div class="group">
-        <div class="row">
-          <span class="row-label">Prescribed Rx</span>
-          <div class="segmented" id="endpointDiffers" data-value="same" role="radiogroup" aria-label="Prescribed Rx compared with the endpoint">
-            <button type="button" data-value="same" role="radio">Same as endpoint</button>
-            <button type="button" data-value="different" role="radio">Different</button>
-          </div>
-        </div>
-      </div>
-      <fieldset id="endpointFields" hidden disabled>
-        <div class="eye-columns">
-          <section class="eye-section">
-            <h2 class="group-header">Endpoint · OD</h2>
-            <div class="group rx-table final" id="endpoint-od"></div>
-          </section>
-          <section class="eye-section">
-            <h2 class="group-header">Endpoint · OS</h2>
-            <div class="group rx-table final" id="endpoint-os"></div>
-          </section>
-        </div>
-        <div class="group">
-          <div class="row stacked">
-            <span class="row-caption">Why it differs</span>
-            <div class="chips" id="endpointReasons"></div>
-          </div>
-        </div>
-      </fieldset>
-      <p class="group-footer">The refined result before prescribing: the most plus for the best acuity.</p>
-    </fieldset>
-
-    <!-- 3 · Compare ------------------------------------------------------- -->
-    <section id="compareSection" class="stage-section" hidden>
-      <div id="comparisonContent"></div>
-      <h2 class="group-header" id="ratingTitle">Your rating · <span id="ratingEngine">Beryl</span></h2>
-      <div class="group">
-        <div class="row stacked">
-          <span class="row-caption">How far is the locked proposal from what you would prescribe?</span>
-          <div class="segmented rating" id="optometristScore" data-value="" role="radiogroup" aria-labelledby="ratingTitle">
-            <button type="button" data-value="5" role="radio"><b>5</b>As is</button>
-            <button type="button" data-value="4" role="radio"><b>4</b>Minor</button>
-            <button type="button" data-value="3" role="radio"><b>3</b>Clear</button>
-            <button type="button" data-value="2" role="radio"><b>2</b>Major</button>
-            <button type="button" data-value="1" role="radio"><b>1</b>Reject</button>
-          </div>
-        </div>
-      </div>
-      <p class="group-footer">5 as is · 4 minor change · 3 meaningful change · 2 major change · 1 reject. Required to save; Goshenite learns from it.</p>
-    </section>
-
-    <!-- Study ------------------------------------------------------------- -->
-    <section class="study" aria-labelledby="studyTitle">
-      <h2 class="group-header study-header" id="studyTitle">Study</h2>
-      <p id="statsScope" class="group-footer study-scope"></p>
-      <div class="group">
-        <div id="stats" class="stats"></div>
-      </div>
-      <details class="group disclosure">
-        <summary class="row disclosure-row"><span class="row-label">Engine comparison</span><span class="row-detail" id="engineCompareDetail"></span></summary>
-        <div id="engineCompare" class="engine-compare"></div>
-      </details>
-      <p class="group-footer">Power-vector error. Axis tolerance tightens with cylinder, from ±14° at 0.25 D to ±2° above 1.50 D; ±5° allows for 5° steps. Don’t tune on an open cohort.</p>
-
-      <h2 class="group-header">Follow-ups</h2>
-      <div class="group" id="followUpList"></div>
-      <p class="group-footer" id="followUpFooter">Check in one to four weeks after the exam. Tolerance is Goshenite’s second outcome.</p>
-
-      <div class="group">
-        <button id="clearDataBtn" class="row row-button destructive" type="button">Delete All Cases…</button>
-      </div>
-    </section>
-
-    <p class="footnote">Research tool, not a medical device. Data stays on this device.</p>
-  </section>
-
   <!-- ================================================================ Genius -->
-  <section class="content genius-panel" id="geniusPanel" role="tabpanel" aria-labelledby="geniusTab" tabindex="0" hidden>
+  <section class="content genius-panel" id="geniusPanel" role="tabpanel" aria-labelledby="geniusTab" tabindex="0">
     <div class="large-title">
       <h1>Genius</h1>
       <p class="title-sub">Visual assessment and guided refraction.</p>
     </div>
 
+    <div class="calculator-tabs genius-views" role="tablist" aria-label="Genius">
+      <button id="geniusExamTab" role="tab" aria-selected="true" aria-controls="geniusExamView" type="button">Exam</button>
+      <button id="geniusFollowTab" role="tab" aria-selected="false" aria-controls="geniusFollowView" tabindex="-1" type="button">Follow-ups<span class="tab-count" id="geniusFollowCount" hidden></span></button>
+      <button id="geniusLearnTab" role="tab" aria-selected="false" aria-controls="geniusLearnView" tabindex="-1" type="button">Learning</button>
+    </div>
+
+    <div id="geniusExamView" role="tabpanel" aria-labelledby="geniusExamTab">
     <ol class="stepper" id="geniusStepper" aria-label="Genius progress">
       <li data-step="screen"><span class="step-dot">1</span>Assess</li>
       <li data-step="propose"><span class="step-dot">2</span>Propose</li>
@@ -520,9 +264,19 @@
         <h2 class="group-header" id="geniusResultsTitle">Proposed Rx · <span id="geniusVersion"></span></h2>
         <div class="group">
           <div class="row"><span class="row-label">Right eye · OD</span><strong id="geniusOdResult" class="rx-value num"></strong></div>
+          <div class="row range-row" id="geniusOdRangeRow" hidden><span class="row-label">Likely range</span><span id="geniusOdRange" class="row-detail num"></span></div>
           <div class="row"><span class="row-label">Left eye · OS</span><strong id="geniusOsResult" class="rx-value num"></strong></div>
+          <div class="row range-row" id="geniusOsRangeRow" hidden><span class="row-label">Likely range</span><span id="geniusOsRange" class="row-detail num"></span></div>
           <div class="row"><span class="row-label">Tentative ADD</span><strong id="geniusAddResult" class="rx-value num"></strong></div>
+          <div class="row"><span class="row-label">Engine</span>
+            <div class="segmented" id="geniusEngine" data-value="" role="radiogroup" aria-label="Engine">
+              <button type="button" data-value="beryl-v1.1" role="radio">Beryl</button>
+              <button type="button" data-value="heliodor-v1.0" role="radio">Heliodor</button>
+              <button type="button" data-value="goshenite-v1.0" role="radio">Goshenite</button>
+            </div>
+          </div>
         </div>
+        <p class="group-footer" id="geniusEngineNote"></p>
         <h2 class="group-header">Review notes</h2>
         <div class="group"><ul id="geniusFlags" class="flag-list"></ul></div>
       </div>
@@ -556,6 +310,21 @@
       </div>
       <p class="group-footer">Check each eye, both eyes, and near when there is an ADD. Refine only if needed.</p>
 
+      <h2 class="group-header" id="geniusRatingTitle">Your rating</h2>
+      <div class="group">
+        <div class="row stacked">
+          <span class="row-caption">How far was the proposal from what you would prescribe?</span>
+          <div class="segmented rating" id="geniusRating" data-value="" role="radiogroup" aria-labelledby="geniusRatingTitle">
+            <button type="button" data-value="5" role="radio"><b>5</b>As is</button>
+            <button type="button" data-value="4" role="radio"><b>4</b>Minor</button>
+            <button type="button" data-value="3" role="radio"><b>3</b>Clear</button>
+            <button type="button" data-value="2" role="radio"><b>2</b>Major</button>
+            <button type="button" data-value="1" role="radio"><b>1</b>Reject</button>
+          </div>
+        </div>
+      </div>
+      <p class="group-footer">Your rating, VA and the result teach model selection and Goshenite.</p>
+
       <fieldset id="geniusRefineFields" hidden disabled>
         <div class="eye-columns">
           <section class="eye-section">
@@ -572,7 +341,7 @@
 
       <p id="geniusVerifyError" class="form-error" role="status" aria-live="polite"></p>
       <div class="form-actions">
-        <button id="geniusPreview" class="button-primary" type="button">Prepare Card</button>
+        <button id="geniusPreview" class="button-primary" type="button">Save and Prepare Card</button>
       </div>
     </section>
 
@@ -668,8 +437,42 @@
         <p id="geniusExportStatus" class="prescription-status" role="status" aria-live="polite"></p>
       </div>
     </section>
+    </div>
 
-    <p class="footnote">Nothing in Genius is saved.</p>
+    <div id="geniusFollowView" role="tabpanel" aria-labelledby="geniusFollowTab" hidden>
+      <h2 class="group-header">Due for follow-up</h2>
+      <div class="group" id="followUpList"></div>
+      <p class="group-footer" id="followUpFooter">Check in one to four weeks after the exam. Tolerance and adaptation teach Goshenite.</p>
+    </div>
+
+    <div id="geniusLearnView" role="tabpanel" aria-labelledby="geniusLearnTab" hidden>
+      <h2 class="group-header">Goshenite</h2>
+      <div class="group">
+        <div class="row"><span class="row-label">Status</span><strong class="rx-value" id="learnStatus"></strong></div>
+        <div class="row"><span class="row-label">Learned from</span><strong class="rx-value num" id="learnTrained"></strong></div>
+        <div class="row"><span class="row-label">Adaptation</span><strong class="rx-value num" id="learnAdapt"></strong></div>
+      </div>
+      <p class="group-footer">Goshenite is Beryl plus what your verified cases teach it, never more than 0.75 D away. It proposes once it has learned from 20 cases.</p>
+
+      <h2 class="group-header">Model selection</h2>
+      <div class="group">
+        <table class="engine-table" id="learnEngines">
+          <thead><tr><th scope="col">Engine</th><th scope="col">Cases</th><th scope="col">Score</th><th scope="col">Within 0.25 D</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <p class="group-footer">Oculi proposes with the engine whose Rx verifies best, and still tries the others now and then. Score blends agreement with the final Rx, VA, your rating, and the patient’s tolerance and adaptation.</p>
+
+      <h2 class="group-header">Cases</h2>
+      <div class="group">
+        <div class="row"><span class="row-label">Saved on this device</span><strong class="rx-value num" id="learnCases"></strong></div>
+        <button id="learnExport" class="row row-button" type="button">Export Cases</button>
+        <button id="learnDelete" class="row row-button destructive" type="button">Delete All Cases…</button>
+      </div>
+      <p class="group-footer">Cases stay on this device and never include the patient’s name.</p>
+    </div>
+
+    <p class="footnote">Cases stay on this device, without names.</p>
   </section>
 
   <!-- ================================================================ Tools -->
@@ -727,7 +530,21 @@
             <button type="button" data-value="near" role="radio">Near</button>
           </div>
         </div>
+        <div class="row"><span class="row-label">Light</span>
+          <div class="segmented" id="tvLight" data-value="day" role="radiogroup" aria-label="Light">
+            <button type="button" data-value="day" role="radio" aria-checked="true">Day</button>
+            <button type="button" data-value="night" role="radio">Night</button>
+          </div>
+        </div>
+        <div class="row" id="tvIrisRow" hidden><span class="row-label">Iris</span>
+          <div class="segmented" id="tvIris" data-value="brown" role="radiogroup" aria-label="Iris colour">
+            <button type="button" data-value="dark" role="radio">Dark</button>
+            <button type="button" data-value="brown" role="radio" aria-checked="true">Brown</button>
+            <button type="button" data-value="light" role="radio">Light</button>
+          </div>
+        </div>
       </div>
+      <p class="group-footer" id="tvLightNote" hidden>Night adds the larger pupil, glare from lights for this age and iris, and the contrast lost in dim light.</p>
       <div class="form-actions"><button class="button-primary" type="submit" id="tvShow">Show Comparison</button><button class="quiet-button" type="button" id="tvReset">Clear</button></div>
       <div class="vision-compare" id="tvCompare" hidden aria-live="polite">
         <figure><canvas id="tvCanvasCurrent" width="280" height="360" role="img" aria-label="Scene as seen with the current correction"></canvas>
@@ -736,7 +553,7 @@
           <figcaption><strong>True vision</strong><span id="tvTrueNote"></span></figcaption></figure>
       </div>
       <p class="group-footer" id="tvStatus" role="status" aria-live="polite">Nothing here is saved.</p>
-      <p class="group-footer compare-disclaimer">An illustration of focus only. It can’t show how the patient perceives, or anything about eye health.</p>
+      <p class="group-footer compare-disclaimer">An illustration for an average eye of this age. It can’t show how the patient perceives, or anything about eye health.</p>
     </form>
 
     <form id="lensStudioForm" class="showcase-tool" role="tabpanel" aria-labelledby="lensStudioTab" novalidate hidden>
@@ -890,12 +707,6 @@
   </section>
   </main>
 
-  <div class="action-bar" id="actionBar">
-    <div class="action-inner">
-      <button id="primaryAction" class="button-primary" type="button">Lock Prediction</button>
-    </div>
-  </div>
-
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
   <dialog id="dialog" class="sheet-dialog">
@@ -938,6 +749,16 @@
           <button type="button" data-value="in_person" role="radio">In person</button>
           <button type="button" data-value="telephone" role="radio">Phone</button>
           <button type="button" data-value="message" role="radio">Message</button>
+        </div>
+        <div id="fuAdaptation">
+          <span class="row-caption" id="fuAdaptLabel">Adaptation</span>
+          <div class="choice-list" id="fuAdapt" data-value="" role="radiogroup" aria-labelledby="fuAdaptLabel">
+            <button type="button" data-value="adapted" role="radio">Adapted</button>
+            <button type="button" data-value="adapting" role="radio">Still adapting</button>
+            <button type="button" data-value="gave_up" role="radio">Gave up</button>
+          </div>
+          <label class="row-caption" for="fuAdaptDays" id="fuAdaptDaysLabel" hidden>Days to adapt</label>
+          <input id="fuAdaptDays" class="inline-input num" type="text" inputmode="numeric" maxlength="3" autocomplete="off" placeholder="e.g. 4" hidden />
         </div>
         <label class="row-caption" for="fuNote">Note</label>
         <input id="fuNote" class="inline-input" type="text" maxlength="200" autocomplete="off" placeholder="Optional, e.g. headache with the cylinder" />
@@ -1006,15 +827,19 @@
   <script src="js/config-heliodor-v10.js"></script>
   <script src="js/engine-heliodor-v10.js"></script>
   <script src="js/goshenite-research.js"></script>
-  <script src="js/scoring.js"></script>
   <script src="js/engines.js"></script>
-  <script src="js/storage.js"></script>
   <script src="js/ticket-scan.js"></script>
   <script src="js/rx-fields.js"></script>
-  <script src="js/app.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/zl-linalg.js"></script>
+  <script src="js/zl-learning.js"></script>
+  <script src="js/zl-confidence.js"></script>
+  <script src="js/goshenite.js"></script>
+  <script src="js/cases.js"></script>
   <script src="js/optical-calculators.js"></script>
   <script src="js/pdf-lite.js"></script>
   <script src="js/zl-retina.js"></script>
+  <script src="js/zl-perception.js"></script>
   <script src="js/vision-compare.js"></script>
   <script src="js/genius.js"></script>
   <script src="js/zl-thickness.js"></script>

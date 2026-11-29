@@ -128,6 +128,44 @@ const sharpness = (page, id) => page.evaluate(id => {
     await page.locator("#tvScene").getByRole("radio", { name: "Near" }).click();
     await page.waitForFunction(() => /near, 40 cm/.test(document.getElementById("tvStatus").textContent));
     { const c = await colour("tvCanvasTrue"); assert.ok(c < 4, `the near view is the chart: ${c}`); }
+
+    // Night: a larger pupil, glare for the age and iris, and the contrast lost in dim light.
+    assert.equal(await page.locator("#tvIrisRow").isVisible(), false, "iris only matters at night");
+    await page.locator("#tvEye").getByRole("radio", { name: "OD" }).click();   // glasses 1.75 D short
+    await page.locator("#tvScene").getByRole("radio", { name: "Distance" }).click();
+    await page.waitForFunction(() => /^Right eye · distance$/.test(document.getElementById("tvStatus").textContent));
+    await page.locator("#tvLight").getByRole("radio", { name: "Night" }).click();
+    assert.equal(await page.locator("#tvIrisRow").isVisible(), true);
+    await page.waitForFunction(() => /night, pupil 6\.3 mm$/.test(document.getElementById("tvStatus").textContent), null, { timeout: 30000 });
+    const night = async id => page.evaluate(id => {
+      const c = document.getElementById(id), d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
+      let sum = 0; for (let i = 0; i < d.length; i += 4) sum += d[i + 1];
+      return sum / (d.length / 4);
+    }, id);
+    assert.ok(await night("tvCanvasTrue") < 90, "a night scene is dark");
+    // Sharpness over the road sign only: blurred lamps saturate into blobs whose edges would count.
+    const sign = id => page.evaluate(id => {
+      const c = document.getElementById(id), d = c.getContext("2d").getImageData(22, 36, 108, 58).data;
+      let e = 0; for (let i = 4; i < d.length; i += 4) e += (d[i + 1] - d[i - 3]) ** 2;
+      return e / (d.length / 4);
+    }, id);
+    { const t = await sign("tvCanvasTrue"), c = await sign("tvCanvasCurrent"); assert.ok(t > 2 * c, `correction sharpens the night sign: ${t} vs ${c}`); }
+    // An older eye with a light iris scatters more light: a brighter veil over the same scene.
+    await page.locator("#tvIris").getByRole("radio", { name: "Dark" }).click();
+    await page.locator("#tvAge").fill("25");
+    await page.locator("#tvShow").click();
+    await page.waitForFunction(() => /pupil/.test(document.getElementById("tvStatus").textContent), null, { timeout: 30000 });
+    const young = await night("tvCanvasTrue");
+    await page.locator("#tvIris").getByRole("radio", { name: "Light" }).click();
+    await page.locator("#tvAge").fill("75");
+    await page.locator("#tvShow").click();
+    await page.waitForFunction(() => /pupil/.test(document.getElementById("tvStatus").textContent), null, { timeout: 30000 });
+    const old = await night("tvCanvasTrue");
+    assert.ok(old > young + 2, `glare grows with age and a lighter iris: ${young} → ${old}`);
+    if (shots) await page.locator("#tvCompare").screenshot({ path: path.join(shots, "showcase-clarity-night.png") });
+    await page.locator("#tvLight").getByRole("radio", { name: "Day" }).click();
+    assert.equal(await page.locator("#tvIrisRow").isVisible(), false);
+    await page.waitForFunction(() => !/night/.test(document.getElementById("tvStatus").textContent), null, { timeout: 30000 });
     await page.locator("#tvReset").click();
     assert.equal(await page.locator("#tvAge").inputValue(), "");
     assert.equal(await page.locator("#tvCurrentFields").isVisible(), false);

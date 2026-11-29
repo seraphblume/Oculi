@@ -1,5 +1,5 @@
 // Network first, cache as offline fallback, so a deployed update is picked up on the next load.
-const CACHE = "oculi-beryl-v1.1-showcase-3";
+const CACHE = "oculi-goshenite-1";
 const ASSETS = [
   "./",
   "./index.html",
@@ -16,15 +16,19 @@ const ASSETS = [
   "./js/config-heliodor-v10.js",
   "./js/engine-heliodor-v10.js",
   "./js/goshenite-research.js",
-  "./js/scoring.js",
   "./js/engines.js",
-  "./js/storage.js",
   "./js/ticket-scan.js",
   "./js/rx-fields.js",
-  "./js/app.js",
+  "./js/ui.js",
+  "./js/zl-linalg.js",
+  "./js/zl-learning.js",
+  "./js/zl-confidence.js",
+  "./js/goshenite.js",
+  "./js/cases.js",
   "./js/optical-calculators.js",
   "./js/pdf-lite.js",
   "./js/zl-retina.js",
+  "./js/zl-perception.js",
   "./js/zl-retina-worker.js",
   "./js/vision-compare.js",
   "./js/genius.js",

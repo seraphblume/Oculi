@@ -113,6 +113,7 @@
       input = {
         age: Number(ageText), scene, eyeId,
         currentAdd: wears ? readAdd("tvCurAdd") : 0, trueAdd: readAdd("tvFinAdd"), nearDistanceM: 0.4,
+        light: $("tvLight").dataset.value || "day", pigmentation: window.ZLPerception.PIGMENTATION[$("tvIris").dataset.value || "brown"],
         ...(eyeId === "ou" ? { eyes: shown } : { eye: shown[0].eye, current: shown[0].current })
       };
       input.rx = Object.fromEntries(shown.map(e => [e.id, e]));
@@ -132,7 +133,8 @@
       $("tvCurrentNote").textContent = viewNote(views.current, wearing ? `Current glasses${rxText("current")}` : "No glasses");
       $("tvTrueNote").textContent = viewNote(views.true, `Final Rx${rxText("eye")}`);
       const who = { od: "Right eye", os: "Left eye", ou: "Both eyes" }[input.eyeId];
-      status.textContent = `${who} · ${input.scene === "near" ? "near, 40 cm" : "distance"}`;
+      const night = input.light === "night" ? ` · night, pupil ${views.true.pupil.toFixed(1)} mm` : "";
+      status.textContent = `${who} · ${input.scene === "near" ? "near, 40 cm" : "distance"}${night}`;
     } catch (error) {
       status.textContent = `Could not render the comparison: ${error.message}`;
     } finally {
@@ -148,13 +150,16 @@
       $("tvCurrentFields").hidden = !wears;
       $("tvCurrentFields").disabled = !wears;
       clearVision("Inputs changed · show the comparison again.");
-    } else if (!$("tvCompare").hidden) {
-      $("tvShow").click();
+    } else {
+      if (e.target.id === "tvLight") $("tvIrisRow").hidden = $("tvLightNote").hidden = e.detail.value !== "night";
+      // Re-render directly: the button is disabled mid-render, and a newer render supersedes an older one.
+      if (!$("tvCompare").hidden) showVision({ preventDefault() {} });
     }
   });
   $("tvReset").addEventListener("click", () => {
     resetForm($("clarityForm"));
     setSegment("tvGlasses", "none"); setSegment("tvEye", "od"); setSegment("tvScene", "distance");
+    setSegment("tvLight", "day"); setSegment("tvIris", "brown"); $("tvIrisRow").hidden = $("tvLightNote").hidden = true;
     $("tvCurrentFields").hidden = true; $("tvCurrentFields").disabled = true;
     clearVision("Nothing here is saved.");
     $("tvAge").focus();

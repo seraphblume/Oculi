@@ -14,14 +14,19 @@ close(V.accommodation(80), 0, "never negative");
 let r = V.residual({ eye: { sphere: -2 }, lens: null, age: 30 });
 close(r.m, -2, "myope at distance");
 close(r.accommodationUsed, 0, "a myope cannot accommodate the blur away");
-// Fully corrected, the same eye is in focus.
+// Fully corrected, the same eye is in focus: the resting focus leaves only a 0.05 D lead.
 r = V.residual({ eye: { sphere: -2 }, lens: { sphere: -2 }, age: 30 });
-close(r.m, 0, "corrected myope");
+close(r.m, -0.05, "corrected myope");
 
-// A young +2.00 hyperope focuses through it at distance; at 60 the blur is all there.
+// ZLAccommodation's stimulus–response line (resting focus 0.5 D, gain 0.9, Hofstetter amplitude):
+// a young +2.00 hyperope focuses through most of it with a 0.15 D lag; at 60 the blur is all there.
 r = V.residual({ eye: { sphere: 2 }, lens: null, age: 20 });
-close(r.m, 0, "young hyperope accommodates");
-close(r.accommodationUsed, 2, "using 2 D");
+close(r.m, 0.15, "young hyperope lags slightly");
+close(r.accommodationUsed, 1.85, "using 1.85 D");
+r = V.residual({ eye: { sphere: 0 }, lens: { sphere: 0 }, vergence: 2.5, age: 30 });
+close(r.m, 0.2, "a young reader's lag at 40 cm");
+r = V.residual({ eye: { sphere: 0 }, lens: { sphere: 0 }, vergence: 2.5, age: 52 });
+close(r.accommodationUsed, 2, "capped at the amplitude for 52");
 r = V.residual({ eye: { sphere: 2 }, lens: null, age: 60 });
 close(r.m, 2, "presbyopic hyperope");
 

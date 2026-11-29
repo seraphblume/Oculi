@@ -1,5 +1,7 @@
 # Goshenite outcomes
 
+> Superseded on 29 November 2026 by [`goshenite-learning.md`](goshenite-learning.md): Clinical Study is retired, Genius collects the outcomes (plus adaptation and VA), and Goshenite is trained. This page records the collection scheme as it was.
+
 Goshenite v1.0 is the planned flagship engine: a learned layer on Beryl v1.1, tuned on two outcomes that no earlier export recorded. Oculi collects both from 24 November 2026. Goshenite stays untrained, and outside the runtime engine registry, until enough cases carry both.
 
 ## 1. Optometrist rating, at the exam

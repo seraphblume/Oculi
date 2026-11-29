@@ -1,10 +1,19 @@
-// Genius: guided refraction preview. Screen → propose → verify in a trial frame → one-page preview,
-// saved as a PDF or printed. Nothing here is saved, and nothing reaches the Clinical Study.
+// Genius: assess → propose → verify in a trial frame → the prescription card.
+// Propose runs Beryl and Heliodor and, once it has learned enough, Goshenite; model selection
+// picks one and you can switch. Each verified case is saved on this device (never the name),
+// and its verification and follow-up teach Goshenite and model selection.
 (function () {
   "use strict";
   const $ = id => document.getElementById(id);
   const Rx = window.OculiRx;
   const engine = window.OculiEngineBerylV11; // unchanged v0.3.0 rules under the Beryl release identity
+  const Engines = window.DioptraEngines;
+  const Gos = window.OculiGoshenite;
+  const Cases = window.OculiCases;
+  const UI = window.OculiUI;
+  const FOLLOW_UP_DUE_DAYS = 7;
+  const WORN = ["tolerated", "minor_symptoms", "intolerant"];
+  const NO_ACTION = ["not_dispensed", "lost_to_follow_up"];
   const MODEL_LABEL = "Oculi Model";
   const MIN_AGE = 18;
   const LARGE_CHANGE_D = 0.75;
@@ -27,7 +36,10 @@
   const PINHOLE_NOT_NEEDED = 0.8; // 20/25: pinhole adds nothing for an eye that reads this well
   const DX_THRESHOLD = { myopia: -0.5, hyperopia: 0.5, astigmatism: 0.5, presbyopiaAge: 40 };
 
-  let proposal = null; // { prediction, flags, context }
+  let proposal = null; // { predictions, selection, prediction, flags, context, input, caseId }
+  let learning = null;  // Goshenite and model selection, rebuilt from the saved cases when they change
+  const learned = () => learning || (learning = Gos.build(Cases.list()));
+  const relearn = () => { learning = null; renderFollowUps(); renderLearning(); };
 
   // ---------------------------------------------------------------- build
 
@@ -87,7 +99,7 @@
 
   function resetVerification() {
     ["geniusVaOd", "geniusVaOs", "geniusVaOu", "geniusRefAdd"].forEach(id => { $(id).value = ""; });
-    ["geniusNear", "geniusPlusTest", "geniusOutcome"].forEach(id => segment(id, ""));
+    ["geniusNear", "geniusPlusTest", "geniusOutcome", "geniusRating"].forEach(id => segment(id, ""));
     for (const eye of EYES) Rx.clearRxRow(`genius${eye.key}Ref`);
     toggleRefine(false);
   }
@@ -380,13 +392,67 @@
         ...readPd()
       };
       const wdMm = optionalNumber("geniusNearWd", 250, 1000, "Working distance (250–1000 mm)");
-      const prediction = engine.predictCase({ age, instrument, near: { workingDistanceCm: wdMm == null ? null : wdMm / 10 }, od, os });
-      for (const eye of EYES) if (prediction[eye.id].cylinder === 0) prediction[eye.id].axis = 0;
-      const ctx = context();
-      proposal = { prediction, current, ctx, age, instrument, flags: geniusFlags(prediction, current, ctx) };
-      renderProposal();
+      const input = { age, instrument, near: { workingDistanceCm: wdMm == null ? null : wdMm / 10 }, od, os };
+      const predictions = {};
+      for (const id of [Gos.BERYL, Gos.HELIODOR]) {
+        try {
+          const p = Engines.ENGINES[id].predictCase(input);
+          for (const eye of EYES) if (p[eye.id].cylinder === 0) p[eye.id].axis = 0;
+          predictions[id] = p;
+        } catch (err) {
+          if (id === Gos.BERYL) throw err; // Beryl must succeed; Heliodor sits out a case it cannot read
+        }
+      }
+      const pick = Gos.select(learned(), Object.fromEntries(Object.entries(predictions).map(([id, p]) => [id, rxOf(p)])), input);
+      if (pick.proposals[Gos.GOSHENITE]) predictions[Gos.GOSHENITE] = goshenitePrediction(predictions[Gos.BERYL], pick.proposals[Gos.GOSHENITE]);
+      proposal = { input, predictions, current, ctx: context(), age, instrument, caseId: null,
+        selection: { engine: pick.engine, recommended: pick.engine, overridden: false, eligible: pick.eligible } };
+      useEngine(pick.engine);
     } catch (error) {
       $("geniusError").textContent = error.message;
+    }
+  }
+
+  const rxOf = p => ({ od: { sphere: p.od.sphere, cylinder: p.od.cylinder, axis: p.od.axis },
+    os: { sphere: p.os.sphere, cylinder: p.os.cylinder, axis: p.os.axis }, add: p.tentativeAdd > 0 ? p.tentativeAdd : null });
+
+  // Goshenite proposes Beryl's prediction with its learned correction; the ADD and notes stay Beryl's.
+  function goshenitePrediction(beryl, g) {
+    return { ...beryl, engine: Gos.GOSHENITE, name: "Goshenite", version: "1.0.0",
+      od: { ...beryl.od, ...g.od, sphericalEquivalent: g.od.sphere + g.od.cylinder / 2 },
+      os: { ...beryl.os, ...g.os, sphericalEquivalent: g.os.sphere + g.os.cylinder / 2 } };
+  }
+
+  function useEngine(id) {
+    proposal.selection.engine = id;
+    proposal.selection.overridden = id !== proposal.selection.recommended;
+    proposal.prediction = proposal.predictions[id];
+    proposal.flags = geniusFlags(proposal.prediction, proposal.current, proposal.ctx);
+    renderProposal();
+  }
+
+  function rangeText(r) {
+    return [`S ±${r.sphere.toFixed(2)}`, `C ±${r.cylinder.toFixed(2)}`, r.axis == null ? null : `Axis ±${r.axis}°`].filter(Boolean).join(" · ");
+  }
+
+  function renderEngine() {
+    const sel = proposal.selection, state = learned();
+    segment("geniusEngine", sel.engine);
+    $("geniusEngine").querySelectorAll("button").forEach(b => {
+      const offered = sel.eligible.includes(b.dataset.value);
+      b.disabled = !offered;
+      b.title = offered ? "" : b.dataset.value === Gos.GOSHENITE ? `Learning · ${state.trained} of ${Gos.MIN_TRAINING} cases` : "Not available for this ticket";
+    });
+    const name = Gos.LABELS[sel.recommended].split(" ")[0];
+    $("geniusEngineNote").textContent = sel.overridden ? `Your choice. Oculi suggested ${name}.`
+      : state.cases ? `Chosen by Oculi from ${state.cases} verified case${state.cases === 1 ? "" : "s"}.`
+      : "Chosen by Oculi. It learns from every case you verify.";
+    let range = null;
+    try { range = Gos.range(state, sel.engine, rxOf(proposal.prediction), proposal.age); } catch { range = null; }
+    for (const eye of EYES) {
+      const ready = range && range.ready;
+      $(`genius${eye.key}RangeRow`).hidden = !ready;
+      if (ready) $(`genius${eye.key}Range`).textContent = Rx.displayMinus(rangeText(range[eye.id]));
     }
   }
 
@@ -396,6 +462,7 @@
     $("geniusOdResult").textContent = Rx.fmtRx(p.od);
     $("geniusOsResult").textContent = Rx.fmtRx(p.os);
     $("geniusAddResult").textContent = addText(p.tentativeAdd);
+    renderEngine();
     renderFlags(proposal.flags);
     resetVerification();
     $("geniusNearRow").hidden = !(p.tentativeAdd > 0);
@@ -427,6 +494,8 @@
     if (p.tentativeAdd > 0 && !near) throw new Error("Check near vision with the ADD.");
     const outcome = $("geniusOutcome").dataset.value;
     if (!outcome) throw new Error("Choose whether the proposed Rx was accepted or refined.");
+    const rating = Number($("geniusRating").dataset.value);
+    if (!rating) throw new Error("Rate the proposal.");
     let rx = { od: p.od, os: p.os, add: p.tentativeAdd > 0 ? p.tentativeAdd : null };
     if (outcome === "refined") {
       rx = {};
@@ -439,7 +508,7 @@
     } else if (near === "not") {
       throw new Error("Near was not comfortable. Choose Refined and adjust the ADD.");
     }
-    return { va, near, plusTest: $("geniusPlusTest").dataset.value || null, outcome, rx };
+    return { va, near, plusTest: $("geniusPlusTest").dataset.value || null, outcome, rx, rating };
   }
 
   function renderPrescriptionEye(suffix, rx) {
@@ -465,6 +534,7 @@
     if (!proposal) return;
     let v;
     try { v = readVerification(); } catch (error) { $("geniusVerifyError").textContent = error.message; return; }
+    saveCase(v);
     const pd = proposal.instrument;
     renderPrescriptionEye("Od", v.rx.od);
     renderPrescriptionEye("Os", v.rx.os);
@@ -500,6 +570,138 @@
     setStep("verify");
     document.querySelector('#geniusStepper li[data-step="verify"] .step-dot').textContent = "✓";
     $("geniusPrescription").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  // ---------------------------------------------------------------- saved cases
+
+  const plain = r => ({ sphere: r.sphere, cylinder: r.cylinder, axis: r.cylinder ? r.axis : 0 });
+
+  // Saves the verified case, or updates it when the card is prepared again. Never the name.
+  function saveCase(v) {
+    const id = proposal.caseId || Cases.newId();
+    const existing = proposal.caseId && Cases.list().find(c => c.id === id);
+    Cases.save({
+      schema: Cases.SCHEMA, id, source: "genius", savedAt: existing ? existing.savedAt : new Date().toISOString(),
+      input: proposal.input, context: { symptoms: proposal.ctx.symptoms, medical: proposal.ctx.medical },
+      current: proposal.current,
+      proposals: Object.fromEntries(Object.entries(proposal.predictions).map(([k, p]) => [k, rxOf(p)])),
+      selection: { ...proposal.selection },
+      verify: { va: v.va, near: v.near, plusTest: v.plusTest, outcome: v.outcome, rating: v.rating,
+        rx: { od: plain(v.rx.od), os: plain(v.rx.os), add: v.rx.add || null } },
+      followUp: existing ? existing.followUp : null
+    });
+    proposal.caseId = id;
+    relearn();
+  }
+
+  // ---------------------------------------------------------------- views
+
+  const viewTabs = [$("geniusExamTab"), $("geniusFollowTab"), $("geniusLearnTab")];
+  const viewPanels = [$("geniusExamView"), $("geniusFollowView"), $("geniusLearnView")];
+  function selectView(index, focus = false) {
+    viewTabs.forEach((tab, i) => {
+      tab.setAttribute("aria-selected", String(i === index));
+      tab.tabIndex = i === index ? 0 : -1;
+      viewPanels[i].hidden = i !== index;
+    });
+    if (focus) viewTabs[index].focus();
+  }
+
+  function engineName(id) { return id ? Gos.LABELS[id] : "Clinical Study"; }
+
+  function renderFollowUps() {
+    const pending = Cases.pendingFollowUps();
+    const due = pending.filter(x => x.days >= FOLLOW_UP_DUE_DAYS).length;
+    $("geniusFollowCount").hidden = !due;
+    $("geniusFollowCount").textContent = due ? String(due) : "";
+    $("followUpList").innerHTML = pending.length ? pending.map(({ c, days }) => {
+      const rx = c.verify.rx;
+      return `<button class="row row-button follow-up-row" type="button" data-case="${UI.esc(c.id)}">
+        <span class="row-label"><strong>${UI.esc(c.id)}</strong><span>${UI.esc(Rx.displayMinus(`OD ${Rx.fmtRx(rx.od)} · OS ${Rx.fmtRx(rx.os)}`))}</span></span>
+        <span class="row-detail${days >= FOLLOW_UP_DUE_DAYS ? " due" : ""}">${days >= FOLLOW_UP_DUE_DAYS ? "Due · " : ""}day ${days}</span></button>`;
+    }).join("") : `<div class="row"><span class="row-label">No follow-ups waiting.</span></div>`;
+    $("followUpFooter").textContent = pending.length
+      ? `${due} due now · ${pending.length - due} waiting. Check in one to four weeks after the exam. Tolerance and adaptation teach Goshenite.`
+      : "Every verified case appears here until its follow-up. Tolerance and adaptation teach Goshenite.";
+  }
+
+  function renderLearning() {
+    const state = learned();
+    $("learnStatus").textContent = state.ready ? "Proposing" : `Learning · ${state.trained} of ${Gos.MIN_TRAINING} cases`;
+    $("learnTrained").textContent = `${state.trained} case${state.trained === 1 ? "" : "s"}`;
+    const a = state.adaptation;
+    $("learnAdapt").textContent = a.median != null ? `Half within ${a.median} day${a.median === 1 ? "" : "s"} · ${a.n} patients`
+      : a.n >= 3 ? `Not yet · ${a.adapted} of ${a.n} adapted` : "Needs 3 follow-ups";
+    const pct = v => (v == null ? "—" : `${Math.round(v * 100)}%`);
+    $("learnEngines").tBodies[0].innerHTML = Gos.standings(state).map(r =>
+      `<tr><th scope="row">${UI.esc(r.label)}</th><td>${r.cases}</td><td>${pct(r.reward)}</td><td>${pct(r.within025)}</td></tr>`).join("");
+    $("learnCases").textContent = String(Cases.list().length);
+  }
+
+  let followTarget = null;
+  function openFollowUp(id) {
+    const c = Cases.list().find(x => x.id === id);
+    if (!c) return;
+    followTarget = c;
+    $("followUpTitle").textContent = `Follow-up · ${c.id}`;
+    const days = Cases.daysSince(c.savedAt);
+    $("followUpMeta").textContent = `${c.input.age} years · examined ${days} day${days === 1 ? "" : "s"} ago · ${engineName(c.selection && c.selection.engine)}`;
+    ["fuStatus", "fuAction", "fuMethod", "fuAdapt"].forEach(k => UI.setChoice($(k), ""));
+    $("fuNote").value = ""; $("fuAdaptDays").value = ""; $("fuError").hidden = true;
+    syncFollowUpFields();
+    $("followUpDialog").showModal();
+  }
+
+  function syncFollowUpFields() {
+    const status = $("fuStatus").dataset.value;
+    const skipAction = NO_ACTION.includes(status);
+    $("fuAction").hidden = $("fuActionLabel").hidden = skipAction;
+    $("fuAdaptation").hidden = !WORN.includes(status);
+    const adapted = $("fuAdapt").dataset.value === "adapted";
+    $("fuAdaptDays").hidden = $("fuAdaptDaysLabel").hidden = !adapted;
+  }
+
+  function saveFollowUp(e) {
+    if (e.submitter && e.submitter.value === "cancel") return;
+    const status = $("fuStatus").dataset.value, action = $("fuAction").dataset.value, method = $("fuMethod").dataset.value;
+    const adapt = $("fuAdapt").dataset.value;
+    const days = Cases.daysSince(followTarget.savedAt);
+    let error = "";
+    if (!status) error = "Choose how the glasses are going.";
+    else if (!NO_ACTION.includes(status) && !action) error = "Choose what was done.";
+    else if (!method) error = "Choose how you asked.";
+    else if (WORN.includes(status) && !adapt) error = "Choose how the adaptation is going.";
+    const adaptDays = Number($("fuAdaptDays").value);
+    if (!error && adapt === "adapted" && !(Number.isInteger(adaptDays) && adaptDays >= 0 && adaptDays <= Math.max(days, 1))) {
+      error = `Enter the days it took to adapt, 0 to ${Math.max(days, 1)}.`;
+    }
+    if (error) { e.preventDefault(); $("fuError").textContent = error; $("fuError").hidden = false; return; }
+    Cases.update(followTarget.id, { followUp: {
+      assessedAt: new Date().toISOString(), days, method, note: $("fuNote").value.trim(),
+      tolerance: { status, action: NO_ACTION.includes(status) ? null : action },
+      adaptation: WORN.includes(status) ? { status: adapt, days: adapt === "adapted" ? adaptDays : null } : null
+    } });
+    UI.toast(`${followTarget.id} · follow-up saved`);
+    relearn();
+  }
+
+  async function deleteCases() {
+    const n = Cases.list().length;
+    if (!n) { UI.toast("No cases to delete."); return; }
+    const answer = await UI.ask({ title: `Delete ${n} case${n === 1 ? "" : "s"}?`,
+      message: "Goshenite and model selection forget everything they learned from them. Export first if you may need them.",
+      actions: [{ id: "delete", label: "Delete All Cases", style: "destructive" }, { id: "cancel", label: "Cancel", style: "cancel" }] });
+    if (answer !== "delete") return;
+    localStorage.removeItem(Cases.KEY);
+    relearn();
+    UI.toast("Cases deleted");
+  }
+
+  function exportCases() {
+    const n = Cases.list().length;
+    if (!n) { UI.toast("No cases to export yet."); return; }
+    UI.download(`oculi-cases-${localDate()}.csv`, Cases.toCSV());
+    UI.toast(`Exported ${n} case${n === 1 ? "" : "s"}`);
   }
 
   // ---------------------------------------------------------------- export
@@ -816,6 +1018,7 @@
     $("geniusPanel").querySelectorAll(".field[data-sign]").forEach(el => { el.dataset.sign = "-1"; });
     $("geniusPanel").querySelectorAll(".sign:not(.static)").forEach(b => { b.textContent = Rx.MINUS; });
     segment("geniusGlasses", "");
+    segment("geniusEngine", "");
     segment("geniusCompareEye", "od");
     segment("geniusCompareScene", "distance");
     document.querySelectorAll("#geniusPrediagnosis input").forEach(cb => { delete cb.dataset.manual; });
@@ -938,10 +1141,27 @@
         toggleRefine(e.detail.value === "refined");
         if (e.detail.value === "refined") prefillRefined();
         hidePreview();
-      } else if (["geniusNear", "geniusPlusTest"].includes(id)) {
+      } else if (["geniusNear", "geniusPlusTest", "geniusRating"].includes(id)) {
+        hidePreview();
+      } else if (id === "geniusEngine" && proposal && e.detail.value && e.detail.value !== proposal.selection.engine) {
+        useEngine(e.detail.value); // a different Rx: verification starts again
         hidePreview();
       }
     });
+    viewTabs.forEach((tab, index) => {
+      tab.addEventListener("click", () => selectView(index));
+      tab.addEventListener("keydown", e => {
+        if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
+        e.preventDefault();
+        const n = viewTabs.length;
+        selectView(e.key === "Home" ? 0 : e.key === "End" ? n - 1 : e.key === "ArrowRight" ? (index + 1) % n : (index - 1 + n) % n, true);
+      });
+    });
+    $("followUpList").addEventListener("click", e => { const row = e.target.closest(".follow-up-row"); if (row) openFollowUp(row.dataset.case); });
+    $("followUpDialog").addEventListener("choicechange", () => { $("fuError").hidden = true; syncFollowUpFields(); });
+    $("followUpForm").addEventListener("submit", saveFollowUp);
+    $("learnExport").addEventListener("click", exportCases);
+    $("learnDelete").addEventListener("click", deleteCases);
     $("geniusReset").addEventListener("click", () => {
       resetAll();
       $("geniusName").focus();
@@ -951,5 +1171,9 @@
   build();
   bind();
   setStep("screen");
+  const moved = Cases.migrate();
+  if (moved.moved) UI.toast(`Moved ${moved.moved} Clinical Study case${moved.moved === 1 ? "" : "s"} into Goshenite.`);
+  renderFollowUps();
+  renderLearning();
   window.OculiGenius = Object.freeze({ MIN_AGE, LARGE_CHANGE_D, buildPdf, ageFromBirthdate, suggestDiagnosis });
 })();
