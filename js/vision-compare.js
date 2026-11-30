@@ -161,7 +161,36 @@
   const toLinear = v => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
   const toSrgb = v => (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055);
 
-  // A night road at the photo pitch, in linear cd/m² per channel: street lamps, oncoming
+  // Adds a light source as a disc `r` px across at `L` cd/m², 4×4 supersampled at its edge.
+  const addLamp = (rgb, W, H) => (x, y, r, L, tint) => {
+    for (let yy = Math.floor(y - r - 1); yy <= Math.ceil(y + r + 1); yy++) for (let xx = Math.floor(x - r - 1); xx <= Math.ceil(x + r + 1); xx++) {
+      if (xx < 0 || yy < 0 || xx >= W || yy >= H) continue;
+      let cover = 0; // area of the disc in this pixel
+      for (let a = 0; a < 4; a++) for (let b = 0; b < 4; b++) if (Math.hypot(xx + (a + 0.5) / 4 - x, yy + (b + 0.5) / 4 - y) <= r) cover++;
+      for (let ch = 0; ch < 3; ch++) rgb[ch][yy * W + xx] += (cover / 16) * L * tint[ch];
+    }
+  };
+
+  /**
+   * The night photo in linear cd/m²: screen white is NIGHT.displayWhite, so the photo shows as
+   * itself before the eye is applied. A photo clips its lights, so they come back from the light
+   * map (found in the full-resolution original): each light at its place, size and colour, with
+   * far more energy than the screen can show, for the glare and the defocus halos.
+   */
+  function photoNightScene(photo, map) {
+    const { width: W, height: H } = SCENE;
+    const base = drawScene(document.createElement("canvas"), photo).data;
+    const rgb = [0, 1, 2].map(() => new Float64Array(W * H));
+    for (let i = 0; i < W * H; i++) for (let ch = 0; ch < 3; ch++) rgb[ch][i] = toLinear(base[i * 4 + ch] / 255) * NIGHT.displayWhite;
+    const lamp = addLamp(rgb, W, H), sx = W / map.scene[0], sy = H / map.scene[1];
+    for (const [x, y, area, tint] of map.lights) {
+      const a = area * sx * sy;
+      lamp(x * sx, y * sy, Math.sqrt(a / Math.PI), (map.lamp * Math.sqrt(a)) / a, tint);
+    }
+    return { width: W, height: H, rgb };
+  }
+
+  // The fallback night scene, drawn: a road at the photo pitch, in linear cd/m² per channel: street lamps, oncoming
   // headlights and a sign to read. Light sources are far brighter than anything a screen shows.
   function nightScene() {
     const { width: W, height: H } = SCENE;
@@ -194,14 +223,7 @@
     const rgb = [new Float64Array(W * H), new Float64Array(W * H), new Float64Array(W * H)];
     // Canvas white is about 8 cd/m²: the retroreflective sign and lit road markings.
     for (let i = 0; i < W * H; i++) for (let ch = 0; ch < 3; ch++) rgb[ch][i] = toLinear(base[i * 4 + ch] / 255) * 8;
-    const lamp = (x, y, r, L, tint) => {
-      for (let yy = Math.floor(y - r - 1); yy <= Math.ceil(y + r + 1); yy++) for (let xx = Math.floor(x - r - 1); xx <= Math.ceil(x + r + 1); xx++) {
-        if (xx < 0 || yy < 0 || xx >= W || yy >= H) continue;
-        let cover = 0; // area of the disc in this pixel, 4×4 supersampled
-        for (let a = 0; a < 4; a++) for (let b = 0; b < 4; b++) if (Math.hypot(xx + (a + 0.5) / 4 - x, yy + (b + 0.5) / 4 - y) <= r) cover++;
-        for (let ch = 0; ch < 3; ch++) rgb[ch][yy * W + xx] += (cover / 16) * L * tint[ch];
-      }
-    };
+    const lamp = addLamp(rgb, W, H);
     const sodium = [1, 0.72, 0.38], led = [1, 1, 1.06];
     // About 200 m of road: lamp heads and headlights are a few arcminutes across.
     for (const [x, y, r] of [[206, 118, 1.1], [178, 133, 0.75], [163, 141, 0.55], [80, 126, 0.95], [110, 138, 0.6]]) lamp(x, y, r, 6000, sodium);
@@ -234,6 +256,21 @@
     return out;
   }
 
+  // Edge-extends an image by `pad` on every side, and crops the middle back out.
+  function extend(img, W, H, pad) {
+    const pw = W + 2 * pad, ph = H + 2 * pad, out = new Float64Array(pw * ph);
+    for (let y = 0; y < ph; y++) {
+      const row = Math.min(H - 1, Math.max(0, y - pad)) * W;
+      for (let x = 0; x < pw; x++) out[y * pw + x] = img[row + Math.min(W - 1, Math.max(0, x - pad))];
+    }
+    return out;
+  }
+  function crop(img, pw, pad, W, H) {
+    const out = new Float64Array(W * H);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) out[y * W + x] = img[(y + pad) * pw + x + pad];
+    return out;
+  }
+
   // Defocus at the night pupil, in linear light without clipping, so lamps keep their energy.
   function nightPsf(vectors, pupil, pitch) {
     const R = root.ZLRetina;
@@ -260,12 +297,18 @@
     const P = Z(), { width: W, height: H, rgb } = scene;
     const pupil = Math.min(8, Math.max(2, P.bartenPupil(luminance, NIGHT.fieldDeg[0], NIGHT.fieldDeg[1])));
     // Glare: scattered light depends on the eye, not its focus, so one veil serves both views.
-    const dpp = pitch / 60, w = W >> 1, h = H >> 1;
+    // The world goes on past the frame: its edges are extended for the veil, and light scattered
+    // beyond the kernel's reach comes back as the scene's mean, so a lit scene isn't dimmed by glare.
+    const dpp = pitch / 60, w = W >> 1, h = H >> 1, pad = Math.ceil(NIGHT.glareMaxDeg / (2 * dpp));
     let kFrac = 0, tail = 0;
     const veil = rgb.map(ch => {
-      const g = P.glareImage(halve(ch, W, H), w, h, 2 * dpp, { age, pigmentation, maxAngle: NIGHT.glareMaxDeg });
+      const pw = w + 2 * pad, ph = h + 2 * pad;
+      const g = P.glareImage(extend(halve(ch, W, H), w, h, pad), pw, ph, 2 * dpp, { age, pigmentation, maxAngle: NIGHT.glareMaxDeg });
       kFrac = g.kernelFraction; tail = g.tailFraction;
-      return double(g.veil, w, h, W, H);
+      let mean = 0; for (let i = 0; i < W * H; i++) mean += ch[i]; mean /= W * H;
+      const v = crop(g.veil, pw, pad, w, h);
+      for (let i = 0; i < w * h; i++) v[i] += tail * mean;
+      return double(v, w, h, W, H);
     });
     // Night over day sensitivity per spatial frequency, never above one; the mean is kept.
     const { nextPow2, fft2, neuralSensitivity, bartenPupil } = P;
@@ -280,7 +323,7 @@
       const { psf, scale } = nightPsf(vectors, pupil, pitch);
       const k = psf.side, half = (k - 1) / 2;
       const display = rgb.map((ch, c) => {
-        const blurred = P.convolve(ch, W, H, psf.kernels[c], half);
+        const blurred = crop(P.convolve(extend(ch, W, H, half), W + 2 * half, H + 2 * half, psf.kernels[c], half), W + 2 * half, half, W, H);
         const out = new Float64Array(W * H);
         for (let i = 0; i < W * H; i++) out[i] = Math.min(1, (blurred[i] * (1 - kFrac - tail) + veil[c][i]) / NIGHT.displayWhite);
         return out;
@@ -308,31 +351,34 @@
 
   const blurOf = v => Math.abs(v.m) + Math.hypot(v.j0, v.j45);
 
-  // Distance is always the photo. It loads once; if it can't, the letter chart stands in.
-  const DISTANCE_PHOTO = "assets/clarity-distance.jpg";
-  let distancePhoto = null;
-  function loadDistancePhoto() {
-    if (!distancePhoto) {
-      const img = new Image();
-      img.src = DISTANCE_PHOTO;
-      distancePhoto = img.decode().then(() => img).catch(() => { distancePhoto = null; return null; });
-    }
-    return distancePhoto;
+  // Distance is always a photo, by day or night. Each loads once; if one can't, the day view
+  // falls back to the letter chart and the night view to a drawn road.
+  const loaded = new Map();
+  function loadOnce(key, load) {
+    if (!loaded.has(key)) loaded.set(key, load().catch(() => { loaded.delete(key); return null; }));
+    return loaded.get(key);
   }
+  const loadImage = src => () => { const img = new Image(); img.src = src; return img.decode().then(() => img); };
+  const loadDistancePhoto = () => loadOnce("day", loadImage("assets/clarity-distance.jpg"));
+  const loadNightPhoto = () => loadOnce("night", () => Promise.all([
+    loadImage("assets/clarity-night.jpg")(),
+    fetch("assets/clarity-night-lights.json").then(r => { if (!r.ok) throw new Error(r.statusText); return r.json(); })
+  ]).then(([photo, map]) => ({ photo, map })));
 
   /**
    * Renders both panels. `input` = { age, eye: {sphere,cylinder,axis}, current: Rx|null,
    * currentAdd, trueAdd, scene: "distance"|"near", nearDistanceM, photo? }.
    * For both eyes, pass `eyes: [{ id, eye, current }, …]` instead of `eye`/`current`: each panel
    * then shows the eye that sees it more sharply, since binocular acuity follows the better eye.
-   * Distance shows the photo at PHOTO_PITCH_ARCMIN (`photo` may pass another image); near
-   * shows the reading chart.
+   * Distance shows the photo at PHOTO_PITCH_ARCMIN (`photo` may pass another image by day; night
+   * has its own photo); near shows the reading chart.
    * Resolves to { current, true } residuals (each with `eyeId` when both eyes are given), or
    * null when superseded by a newer call.
    */
   async function render(canvases, input) {
     const gen = ++generation;
-    const photo = input.scene === "near" || input.light === "night" ? null : (input.photo || await loadDistancePhoto());
+    const night = input.light === "night";
+    const photo = input.scene === "near" ? null : night ? await loadNightPhoto() : (input.photo || await loadDistancePhoto());
     if (gen !== generation) return null;
     const data = JSON.parse(JSON.stringify({ ...input, photo: null }));
     const vergence = data.scene === "near" ? 1 / (data.nearDistanceM || 0.4) : 0;
@@ -351,7 +397,8 @@
     let results;
     if (data.light === "night") {
       const near = data.scene === "near";
-      const scene = near ? dimScene(drawScene(document.createElement("canvas"), "near"), NIGHT.readingLuminance) : nightScene();
+      const scene = near ? dimScene(drawScene(document.createElement("canvas"), "near"), NIGHT.readingLuminance)
+        : photo ? photoNightScene(photo.photo, photo.map) : nightScene();
       const luminance = near ? NIGHT.readingLuminance : NIGHT.sceneLuminance;
       await new Promise(resolve => setTimeout(resolve, 0));
       if (gen !== generation) return null;

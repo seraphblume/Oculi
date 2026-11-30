@@ -39,14 +39,14 @@ Each port is checked against its Python package.
 ## Clarity
 
 - **Focusing follows ZLAccommodation's stimulus–response line**, with resting focus 0.5 D, gain 0.9, and an amplitude by age from Hofstetter's rule. A reader shows a small lag at 40 cm (0.20 D at 30). A corrected eye stays in focus at distance. This applies to Genius' comparison too.
-- **Light: Day or Night.** Night renders a road with street lamps, oncoming headlights and a sign to read:
+- **Light: Day or Night.** Night renders a real night photo, a rail line between avenues with street lamps and traffic. The photo clips its lights, so they are rebuilt from a light map found in the full-resolution original, with far more energy than a screen can show. The scene is taken to continue past the frame, so glare washes a lit scene out instead of dimming it:
   - **Pupil.** Set by Barten's formula at the scene's luminance (6.3 mm at 1 cd/m²).
   - **Defocus.** Taken through that pupil, in linear light, so the lights keep their energy.
   - **Glare.** The CIE disability-glare veil for the patient's age and the chosen iris (dark, brown or light).
   - **Dim light.** Barten's night-over-day sensitivity removes the contrast lost in dim light.
   - **Display.** Shown with a mesopic loss of colour.
 
-  Near at night is the reading chart under dim room light.
+  Near at night is the reading chart under dim room light. If the night photo can't load, a drawn road stands in.
 - **Fix: a quick change of eye, view or light is no longer dropped.** It used to be ignored if the previous view was still rendering.
 
 ## Other changes

@@ -143,13 +143,13 @@ const sharpness = (page, id) => page.evaluate(id => {
       return sum / (d.length / 4);
     }, id);
     assert.ok(await night("tvCanvasTrue") < 90, "a night scene is dark");
-    // Sharpness over the road sign only: blurred lamps saturate into blobs whose edges would count.
+    // Sharpness over the gravel between the rails only: blurred lamps saturate into blobs whose edges would count.
     const sign = id => page.evaluate(id => {
-      const c = document.getElementById(id), d = c.getContext("2d").getImageData(22, 36, 108, 58).data;
+      const c = document.getElementById(id), d = c.getContext("2d").getImageData(40, 230, 200, 120).data;
       let e = 0; for (let i = 4; i < d.length; i += 4) e += (d[i + 1] - d[i - 3]) ** 2;
       return e / (d.length / 4);
     }, id);
-    { const t = await sign("tvCanvasTrue"), c = await sign("tvCanvasCurrent"); assert.ok(t > 2 * c, `correction sharpens the night sign: ${t} vs ${c}`); }
+    { const t = await sign("tvCanvasTrue"), c = await sign("tvCanvasCurrent"); assert.ok(t > 1.5 * c, `correction sharpens the night track: ${t} vs ${c}`); }
     // An older eye with a light iris scatters more light: a brighter veil over the same scene.
     await page.locator("#tvIris").getByRole("radio", { name: "Dark" }).click();
     await page.locator("#tvAge").fill("25");
