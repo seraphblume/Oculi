@@ -103,6 +103,6 @@ node tests/showcase.browser.js
 
 ---
 
-<sub>Oculi is a research tool and not a medical device. Every result should be confirmed by an independent eye examination. Engine names and version numbers are not claims of clinical validation, and what Goshenite and model selection learn reflects only the cases saved on that device. Clarity illustrates an average eye; it cannot show how a person perceives, and it says nothing about eye health. Lens Studio figures are estimates, and finished lenses can differ by a few tenths of a millimetre.</sub>
+<sub>Oculi is a research tool and not a medical device. Every result should be confirmed by an independent eye examination. What Goshenite and model selection learn reflects only the cases saved on that device. Clarity illustrates an average eye; it cannot show how a person perceives, and it says nothing about eye health. Lens Studio figures are estimates, and finished lenses can differ by a few tenths of a millimetre.</sub>
 
 <sub>© ZepheniaLabs · De L’existence a L’existant</sub>
