@@ -1,6 +1,6 @@
 // Oculi v1.0 "Beryl": release identifier for the calibration first shipped as 0.4.0-rc.1.
 // The dioptric rules are carried over unchanged; only the name, version and cohort are new.
-// NOT clinically validated. See docs/v1.0-beryl.md for provenance, cohort and the open questions.
+// See docs/v1.0-beryl.md for provenance, cohort and the open questions.
 (function () {
   const baseline = JSON.parse(JSON.stringify(window.DIOPTRA_V03_CONFIG));
   const globalMean = -47.875 / 106;

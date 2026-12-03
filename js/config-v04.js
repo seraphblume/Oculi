@@ -1,4 +1,4 @@
-// Experimental RC: fitted on development outcomes, NOT clinically validated.
+// Experimental RC: fitted on development outcomes.
 // See docs/v0.4-rc.md for derivation, sparse-group policy and release boundaries.
 (function () {
   const baseline = JSON.parse(JSON.stringify(window.DIOPTRA_V03_CONFIG));

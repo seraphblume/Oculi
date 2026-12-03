@@ -315,8 +315,7 @@
   // ---------------------------------------------------------------- flags
 
   function engineFlags(prediction) {
-    // The engine's standing validation notice stays in its output and exports, not on screen or the card.
-    const list = prediction.flags.filter(f => f.code !== "UNVALIDATED").map(f => ({ ...f }));
+    const list = prediction.flags.map(f => ({ ...f }));
     for (const eye of EYES) for (const f of prediction[eye.id].flags) list.push({ ...f, eye: eye.short });
     return list;
   }

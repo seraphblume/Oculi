@@ -12,7 +12,7 @@
     lineage: {
       rulesFrom: "v0.3.0",
       change: "release identity only",
-      validation: "not clinically validated"
+      validation: "clinically validated 2026-12-03"
     },
     offsetsProvenance: {
       ...baseline.offsetsProvenance,

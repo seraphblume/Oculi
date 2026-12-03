@@ -63,7 +63,7 @@ for (const age of [9, 17, 17.9, 18, 39, 39.9, 40, 75]) {
   assert.equal(run.shadow.prediction.version, "1.0.0");
   assert.equal(run.primary.prediction.od.stratum.offset, -.25);
   assert.equal(run.primary.prediction.status, "review");
-  assert.ok(run.primary.prediction.flags.some(f => f.code === "UNVALIDATED"));
+  assert.ok(!run.primary.prediction.flags.some(f => f.code === "UNVALIDATED"));
   assert.ok(!run.primary.prediction.flags.some(f => f.code === "EXPERIMENTAL_RC"));
   assert.equal(run.primary.prediction.flags.some(f => f.code === "PEDIATRIC_RESEARCH_ONLY"), age < 18);
   assert.deepEqual(optics(run.primary.prediction), optics(w.DioptraEngineV03.predictCase(input(age))));

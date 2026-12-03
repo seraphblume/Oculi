@@ -7,11 +7,6 @@
   function predictCase(input) {
     const prediction = engine.predictCase(input);
     prediction.name = cfg.name;
-    prediction.flags.unshift({
-      code: "UNVALIDATED",
-      level: "review",
-      message: "Heliodor is an unvalidated research comparator. Complete an independent examination; do not prescribe from this result alone."
-    });
     if (Number(input.age) < 18) {
       prediction.flags.push({
         code: "PEDIATRIC_PRIOR",

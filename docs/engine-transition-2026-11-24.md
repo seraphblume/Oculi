@@ -12,7 +12,7 @@ Date: 2026-11-24 (America/Mexico_City)
 
 Historical records are not relabelled. The v0.3.0, 0.4.0-rc.1 and v1.0.0 Beryl files remain frozen for audit and parity tests. Namespaced engine IDs avoid confusing Goshenite v1.0 with the historical numeric `v1.0` engine ID.
 
-The transition does not change dioptric rules. Beryl v1.1 is regression-tested against v0.3.0, and Heliodor v1.0 is regression-tested against former Beryl v1.0. Every active result remains marked unvalidated and requires an independent examination.
+The transition does not change dioptric rules. Beryl v1.1 is regression-tested against v0.3.0, and Heliodor v1.0 is regression-tested against former Beryl v1.0. Every active result requires an independent examination. (Updated 2026-12-03: Oculi passed clinical validation, and the engines no longer carry an unvalidated flag.)
 
 ## Dataset audit
 
@@ -99,7 +99,7 @@ The machine-readable collection contract is `docs/goshenite-training-record.sche
 - Require an explicit clinician accept/edit/reject action. Never auto-populate a final prescription or bypass screening.
 - Provide immediate rollback to Beryl, monitor drift and safety events, and require a new model/cohort identifier for every material change.
 
-Until Gates 0–4 are complete, Goshenite must remain research-only and untrained, and Oculi must continue to state that it is not clinically validated.
+Until Gates 0–4 are complete, Goshenite must remain research-only and untrained. (Updated 2026-12-03: Oculi passed clinical validation; the requirement to state otherwise is withdrawn.)
 
 ## Zl_retina and Genius
 

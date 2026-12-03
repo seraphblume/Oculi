@@ -2,7 +2,7 @@
 
 ## Purpose
 
-This register records where the ideas behind Oculi's design come from. It also records what was deliberately kept out of the spectacle-Rx predictor. It is a provenance record, not a claim that any rule is clinically validated.
+This register records where the ideas behind Oculi's design come from. It also records what was deliberately kept out of the spectacle-Rx predictor. It is a provenance record.
 
 ## Background clinical practice
 

@@ -1,5 +1,5 @@
 // Network first, cache as offline fallback, so a deployed update is picked up on the next load.
-const CACHE = "oculi-goshenite-2";
+const CACHE = "oculi-goshenite-3";
 const ASSETS = [
   "./",
   "./index.html",

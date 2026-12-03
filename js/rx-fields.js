@@ -14,7 +14,6 @@
 
   // Short titles for engine review flags, shared by every workspace.
   const FLAG_TITLES = Object.freeze({
-    UNVALIDATED: "Not clinically validated",
     EXPERIMENTAL_RC: "Experimental release candidate",
     ADD_AT_CAP: "ADD at the cap",
     PEDIATRIC_PRIOR: "Pediatric calibration unavailable",
