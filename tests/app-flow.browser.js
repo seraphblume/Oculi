@@ -239,7 +239,7 @@ const server = http.createServer(async (req, res) => {
       geniusPrescriptionAdd: "+0.75 D", geniusPrescriptionPdDistOd: "—", geniusPrescriptionPdNearOs: "—", geniusPrescriptionVa: "OD 20/20 · OS 20/25",
       geniusPrescriptionAge: "42 years", geniusPrescriptionMedical: "Diabetes, Pregnancy", geniusPrescriptionSymptoms: "Blurred vision, Glare / halos, Halos"
     })) assert.equal(await page.locator(`#${id}`).innerText(), value, id);
-    assert.match(await page.locator("#geniusPrescriptionOutcome").innerText(), /Refined in a trial frame · near comfortable · \+0\.25 D holds the line/);
+    assert.match(await page.locator("#geniusPrescriptionOutcome").innerText(), /Refined in a trial frame · near comfortable · \+0\.50 D holds the line/);
     assert.match(await page.locator("#geniusPrescriptionVersion").innerText(), /^Oculi Model · proposed OD −2\.25 −1\.00 × 180°/);
     assert.equal(await page.locator("#geniusSignatory").innerText(), "Valeria Luxe");
     assert.equal(await page.locator("#geniusLicence").innerText(), "Pending certification");

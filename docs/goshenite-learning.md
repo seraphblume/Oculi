@@ -14,7 +14,7 @@ Everything below is rebuilt from the saved cases each time they change. No model
 | `context` | Symptoms and medical background, as ticked |
 | `proposals` | What each engine proposed: Beryl 1.1, Heliodor 1.0, and Goshenite 1.0 when it was eligible |
 | `selection` | The engine used, the one model selection recommended, and whether you overrode it |
-| `verify` | VA through the proposal (OD, OS, OU), near comfort, the +0.25 D test, accepted or refined, the final Rx, and your 1–5 rating |
+| `verify` | VA through the proposal (OD, OS, OU), near comfort, the +0.50 D test, accepted or refined, the final Rx, and your 1–5 rating |
 | `followUp` | Days since the exam, method, note, tolerance (status and action) and adaptation (adapted, still adapting or gave up, with the days it took) |
 
 The patient's name and the card's notes are never saved. Cases can be exported as CSV, or deleted, from **Genius → Learning**.

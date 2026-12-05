@@ -546,7 +546,7 @@
     $("geniusPrescriptionVa").textContent = `OD ${v.va.od} · OS ${v.va.os}${v.va.ou ? ` · both ${v.va.ou}` : ""}`;
     const parts = [v.outcome === "refined" ? "Refined in a trial frame" : "Accepted as proposed"];
     if (v.near) parts.push(`near ${v.near === "comfortable" ? "comfortable" : "not comfortable"}`);
-    if (v.plusTest) parts.push(`+0.25 D ${v.plusTest === "held" ? "holds the line" : "blurs"}`);
+    if (v.plusTest) parts.push(`+0.50 D ${v.plusTest === "held" ? "holds the line" : "blurs"}`);
     $("geniusPrescriptionOutcome").textContent = parts.join(" · ");
     renderContext();
     $("geniusPrescriptionFlags").innerHTML = "";
